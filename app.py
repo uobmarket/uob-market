@@ -74,6 +74,9 @@ def init_base():
 init_base()
 
 style = """
+<meta name="google-site-verification" content="dtaJIV2SBTtpLh6VrpTDdtaBrXVpioQpBqwQMRuX6xM" />
+<title>UOB MARKET - Le marché des étudiants de l'UOB</title>
+<meta name="description" content="UOB MARKET : achète et vends entre étudiants de l'Université Omar Bongo à Libreville. Livres, téléphones, vêtements, logement, covoiturage et objets perdus.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#000000">
@@ -192,7 +195,6 @@ def afficher(a, admin=False, mienne=False):
         html += f'<a href="https://wa.me/?text={a["titre"]}%20-%20{a["prix"]}%20FCFA%20sur%20UOB%20MARKET%20:%20{lien}" target="_blank">📤 Partager WhatsApp</a>'
     return html + "</div>"
 
-# ---------- Comptes ----------
 @app.route("/inscription", methods=["GET", "POST"])
 def inscription():
     if request.method == "POST":
@@ -338,7 +340,6 @@ def supprimer_alerte(id):
     conn.close()
     return redirect("/alertes")
 
-# ---------- Annonces ----------
 @app.route("/")
 def accueil():
     expirer_annonces()
@@ -602,7 +603,6 @@ def demander_epingle(id):
     <a href="https://wa.me/24162864028?text=Bonjour,%20je%20veux%20épingler%20mon%20annonce%20n°{id}%20sur%20UOB%20MARKET" target="_blank">💬 WhatsApp admin</a>
     """ + menu()
 
-# ---------- Je cherche / Perdus / Covoiturage ----------
 @app.route("/je-cherche", methods=["GET", "POST"])
 def je_cherche():
     u = utilisateur_connecte()
@@ -704,7 +704,6 @@ def suivi():
             html += f'<p><b>{a["titre"]}</b> : {etats.get(a["statut"], a["statut"])}</p><p>Déposée le {a["date_depot"]} | 👁 {a["vues"]} vues</p>'
     return html
 
-# ---------- Admin ----------
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
     if request.method == "POST" and "mot_de_passe" in request.form:
@@ -885,7 +884,15 @@ def contact():
     return style + "<h1>Contact</h1>" + menu() + """
     <p>Un problème ? Écris-moi sur WhatsApp :</p>
     <a href="https://wa.me/24162864028?text=Bonjour,%20je%20viens%20de%20UOB%20MARKET" target="_blank">💬 WhatsApp : 062 86 40 28</a>"""
+
+@app.route("/robots.txt")
+def robots():
+    return Response("User-agent: *\nAllow: /\nSitemap: https://uob-market-1.onrender.com/sitemap.xml", mimetype="text/plain")
+
+@app.route("/sitemap.xml")
+def sitemap():
+    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://uob-market-1.onrender.com/</loc></url><url><loc>https://uob-market-1.onrender.com/a-propos</loc></url><url><loc>https://uob-market-1.onrender.com/je-cherche</loc></url><url><loc>https://uob-market-1.onrender.com/perdus</loc></url><url><loc>https://uob-market-1.onrender.com/covoiturage</loc></url></urlset>', mimetype="application/xml")
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
-
