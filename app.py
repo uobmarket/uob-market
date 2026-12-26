@@ -885,7 +885,7 @@ def contact():
     return style + "<h1>Contact</h1>" + menu() + """
     <p>Un problème ? Écris-moi sur WhatsApp :</p>
     <a href="https://wa.me/24162864028?text=Bonjour,%20je%20viens%20de%20UOB%20MARKET" target="_blank">💬 WhatsApp : 062 86 40 28</a>"""
-
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-app.run(host="0.0.0.0", port=port, debug=False)
+    app.run(host="0.0.0.0", port=port, debug=False)
+
