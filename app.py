@@ -74,6 +74,8 @@ def init_base():
 init_base()
 
 style = """
+<!DOCTYPE html><html lang="fr"><head>
+<meta charset="utf-8">
 <meta name="google-site-verification" content="dtaJIV2SBTtpLh6VrpTDdtaBrXVpioQpBqwQMRuX6xM" />
 <title>UOB MARKET - Le marché des étudiants de l'UOB</title>
 <meta name="description" content="UOB MARKET : achète et vends entre étudiants de l'Université Omar Bongo à Libreville. Livres, téléphones, vêtements, logement, covoiturage et objets perdus.">
@@ -91,6 +93,7 @@ a { background: yellow; color: black; padding: 10px 18px; margin: 4px; text-deco
 input, select { padding: 10px; border-radius: 10px; margin: 4px; }
 button { background: yellow; padding: 12px 30px; border-radius: 10px; font-size: 18px; cursor: pointer; }
 </style>
+</head><body>
 """
 
 @app.route("/manifest.json")
@@ -101,8 +104,7 @@ def manifest():
 
 @app.route("/icon.svg")
 def icon():
-    return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="black"/><text x="50" y="68" font-size="55" text-anchor="middle">🛒</text></svg>',
-                    mimetype="image/svg+xml")
+    return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="black"/><text x="50" y="68" font-size="55" text-anchor="middle">🛒</text></svg>', mimetype="image/svg+xml")
 
 @app.route("/sw.js")
 def sw():
@@ -138,15 +140,13 @@ def notifier(user_id, message):
     if not user_id:
         return
     conn = base()
-    conn.execute("INSERT INTO notifications (user_id, message, date_envoi) VALUES (?, ?, ?)",
-                 (user_id, message, maintenant()))
+    conn.execute("INSERT INTO notifications (user_id, message, date_envoi) VALUES (?, ?, ?)", (user_id, message, maintenant()))
     conn.commit()
     conn.close()
 
 def expirer_annonces():
     conn = base()
-    conn.execute("UPDATE annonces SET statut='expiree' WHERE statut='validee' AND date_expiration IS NOT NULL AND date_expiration < ?",
-                 (datetime.now().isoformat(),))
+    conn.execute("UPDATE annonces SET statut='expiree' WHERE statut='validee' AND date_expiration IS NOT NULL AND date_expiration < ?", (datetime.now().isoformat(),))
     conn.commit()
     conn.close()
 
@@ -199,14 +199,12 @@ def afficher(a, admin=False, mienne=False):
 def inscription():
     if request.method == "POST":
         conn = base()
-        existe = conn.execute("SELECT id FROM utilisateurs WHERE numero_etudiant=?",
-                              (request.form["numero_etudiant"],)).fetchone()
+        existe = conn.execute("SELECT id FROM utilisateurs WHERE numero_etudiant=?", (request.form["numero_etudiant"],)).fetchone()
         if existe:
             conn.close()
             return style + "<h1>⚠️ Numéro étudiant déjà inscrit</h1>" + menu()
         conn.execute("INSERT INTO utilisateurs (nom, numero_etudiant, whatsapp, mot_de_passe, date_inscription) VALUES (?, ?, ?, ?, ?)",
-                     (request.form["nom"], request.form["numero_etudiant"], request.form["whatsapp"],
-                      generate_password_hash(request.form["mot_de_passe"]), maintenant()))
+                     (request.form["nom"], request.form["numero_etudiant"], request.form["whatsapp"], generate_password_hash(request.form["mot_de_passe"]), maintenant()))
         conn.commit()
         conn.close()
         return redirect("/connexion")
@@ -224,8 +222,7 @@ def inscription():
 def connexion():
     if request.method == "POST":
         conn = base()
-        u = conn.execute("SELECT * FROM utilisateurs WHERE numero_etudiant=?",
-                         (request.form["numero_etudiant"],)).fetchone()
+        u = conn.execute("SELECT * FROM utilisateurs WHERE numero_etudiant=?", (request.form["numero_etudiant"],)).fetchone()
         conn.close()
         if u and check_password_hash(u["mot_de_passe"], request.form["mot_de_passe"]):
             session["user_id"] = u["id"]
@@ -242,13 +239,11 @@ def connexion():
 def mot_de_passe_oublie():
     if request.method == "POST":
         conn = base()
-        u = conn.execute("SELECT id FROM utilisateurs WHERE numero_etudiant=?",
-                         (request.form["numero_etudiant"],)).fetchone()
+        u = conn.execute("SELECT id FROM utilisateurs WHERE numero_etudiant=?", (request.form["numero_etudiant"],)).fetchone()
         if u:
             code = str(random.randint(100000, 999999))
             conn.execute("DELETE FROM resets WHERE numero_etudiant=?", (request.form["numero_etudiant"],))
-            conn.execute("INSERT INTO resets (numero_etudiant, code, date_demande) VALUES (?, ?, ?)",
-                         (request.form["numero_etudiant"], code, maintenant()))
+            conn.execute("INSERT INTO resets (numero_etudiant, code, date_demande) VALUES (?, ?, ?)", (request.form["numero_etudiant"], code, maintenant()))
             conn.commit()
         conn.close()
         return style + """<h1>📩 Demande envoyée</h1>
@@ -265,13 +260,11 @@ def mot_de_passe_oublie():
 def reinitialiser():
     if request.method == "POST":
         conn = base()
-        r = conn.execute("SELECT id FROM resets WHERE numero_etudiant=? AND code=?",
-                         (request.form["numero_etudiant"], request.form["code"])).fetchone()
+        r = conn.execute("SELECT id FROM resets WHERE numero_etudiant=? AND code=?", (request.form["numero_etudiant"], request.form["code"])).fetchone()
         if not r:
             conn.close()
             return style + "<h1>❌ Code incorrect</h1>" + menu()
-        conn.execute("UPDATE utilisateurs SET mot_de_passe=? WHERE numero_etudiant=?",
-                     (generate_password_hash(request.form["nouveau_mot_de_passe"]), request.form["numero_etudiant"]))
+        conn.execute("UPDATE utilisateurs SET mot_de_passe=? WHERE numero_etudiant=?", (generate_password_hash(request.form["nouveau_mot_de_passe"]), request.form["numero_etudiant"]))
         conn.execute("DELETE FROM resets WHERE numero_etudiant=?", (request.form["numero_etudiant"],))
         conn.commit()
         conn.close()
@@ -313,8 +306,7 @@ def alertes():
         return redirect("/connexion")
     if request.method == "POST":
         conn = base()
-        conn.execute("INSERT INTO alertes (user_id, mot_cle) VALUES (?, ?)",
-                     (u["id"], request.form["mot_cle"].lower()))
+        conn.execute("INSERT INTO alertes (user_id, mot_cle) VALUES (?, ?)", (u["id"], request.form["mot_cle"].lower()))
         conn.commit()
         conn.close()
         return redirect("/alertes")
@@ -354,9 +346,7 @@ def accueil():
     if categorie:
         requete += " AND categorie=?"
         params.append(categorie)
-    ordre = "CAST(REPLACE(prix, ' ', '') AS INTEGER) ASC" if tri == "prix_asc" else \
-            "CAST(REPLACE(prix, ' ', '') AS INTEGER) DESC" if tri == "prix_desc" else \
-            "vues DESC" if tri == "populaires" else "id DESC"
+    ordre = "CAST(REPLACE(prix, ' ', '') AS INTEGER) ASC" if tri == "prix_asc" else "CAST(REPLACE(prix, ' ', '') AS INTEGER) DESC" if tri == "prix_desc" else "vues DESC" if tri == "populaires" else "id DESC"
     requete += f" ORDER BY (epingle_jusqua IS NOT NULL AND epingle_jusqua > ?) DESC, {ordre}"
     params.append(datetime.now().isoformat())
     conn = base()
@@ -388,8 +378,7 @@ def annonce(id):
         if not u:
             conn.close()
             return redirect("/connexion")
-        conn.execute("INSERT INTO commentaires (annonce_id, user_id, nom, texte, date_envoi) VALUES (?, ?, ?, ?, ?)",
-                     (id, u["id"], u["nom"], request.form["texte"], maintenant()))
+        conn.execute("INSERT INTO commentaires (annonce_id, user_id, nom, texte, date_envoi) VALUES (?, ?, ?, ?, ?)", (id, u["id"], u["nom"], request.form["texte"], maintenant()))
         conn.commit()
         a_tmp = conn.execute("SELECT user_id, titre FROM annonces WHERE id=?", (id,)).fetchone()
         conn.close()
@@ -413,7 +402,7 @@ def annonce(id):
     <button>Noter</button></form></div>
     <div class="annonce"><h3>💬 Commentaires</h3>"""
     if u:
-        html += f"""<form method="post"><p><input name="texte" placeholder="C'est encore dispo ?" size="40" required></p>
+        html += """<form method="post"><p><input name="texte" placeholder="C'est encore dispo ?" size="40" required></p>
         <p><button>Commenter</button></p></form>"""
     else:
         html += '<p>Connecte-toi pour commenter.</p><a href="/connexion">Connexion</a>'
@@ -503,10 +492,7 @@ def publier():
         conn = base()
         curseur = conn.execute(
             "INSERT INTO annonces (titre, description, prix, quartier, whatsapp, photo, date_depot, categorie, type_offre, echange, user_id, date_expiration) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (request.form["titre"], request.form.get("description", ""), request.form["prix"],
-             request.form.get("quartier", ""), request.form["whatsapp"], "", maintenant(),
-             request.form.get("categorie", "Autre"), request.form.get("type_offre", "Vente"),
-             request.form.get("echange", ""), u["id"], expiration))
+            (request.form["titre"], request.form.get("description", ""), request.form["prix"], request.form.get("quartier", ""), request.form["whatsapp"], "", maintenant(), request.form.get("categorie", "Autre"), request.form.get("type_offre", "Vente"), request.form.get("echange", ""), u["id"], expiration))
         conn.commit()
         numero = curseur.lastrowid
         conn.close()
@@ -546,12 +532,8 @@ def modifier(id):
         conn.close()
         return style + "<h1>⛔ Ce n'est pas ton annonce</h1>" + menu()
     if request.method == "POST":
-        conn.execute("""UPDATE annonces SET titre=?, description=?, prix=?, quartier=?, whatsapp=?,
-                        categorie=?, type_offre=?, echange=?, statut='en_attente' WHERE id=?""",
-                     (request.form["titre"], request.form.get("description", ""), request.form["prix"],
-                      request.form.get("quartier", ""), request.form["whatsapp"],
-                      request.form.get("categorie", "Autre"), request.form.get("type_offre", "Vente"),
-                      request.form.get("echange", ""), id))
+        conn.execute("""UPDATE annonces SET titre=?, description=?, prix=?, quartier=?, whatsapp=?, categorie=?, type_offre=?, echange=?, statut='en_attente' WHERE id=?""",
+                     (request.form["titre"], request.form.get("description", ""), request.form["prix"], request.form.get("quartier", ""), request.form["whatsapp"], request.form.get("categorie", "Autre"), request.form.get("type_offre", "Vente"), request.form.get("echange", ""), id))
         conn.commit()
         conn.close()
         premiere = sauver_photos(id)
@@ -583,8 +565,7 @@ def republier(id):
         return redirect("/connexion")
     expiration = (datetime.now() + timedelta(days=DUREE_ANNONCE_JOURS)).isoformat()
     conn = base()
-    conn.execute("UPDATE annonces SET statut='en_attente', date_expiration=? WHERE id=? AND user_id=?",
-                 (expiration, id, u["id"]))
+    conn.execute("UPDATE annonces SET statut='en_attente', date_expiration=? WHERE id=? AND user_id=?", (expiration, id, u["id"]))
     conn.commit()
     conn.close()
     return redirect("/mes-annonces")
@@ -610,8 +591,7 @@ def je_cherche():
         if not u:
             return redirect("/connexion")
         conn = base()
-        conn.execute("INSERT INTO demandes (titre, budget, whatsapp, date_depot, user_id) VALUES (?, ?, ?, ?, ?)",
-                     (request.form["titre"], request.form.get("budget", ""), request.form["whatsapp"], maintenant(), u["id"]))
+        conn.execute("INSERT INTO demandes (titre, budget, whatsapp, date_depot, user_id) VALUES (?, ?, ?, ?, ?)", (request.form["titre"], request.form.get("budget", ""), request.form["whatsapp"], maintenant(), u["id"]))
         conn.commit()
         conn.close()
         return style + "<h1>✅ Demande reçue !</h1>" + menu()
@@ -636,9 +616,7 @@ def perdus():
         if not u:
             return redirect("/connexion")
         conn = base()
-        conn.execute("INSERT INTO perdus (objet, lieu, type_objet, whatsapp, date_depot, user_id) VALUES (?, ?, ?, ?, ?, ?)",
-                     (request.form["objet"], request.form.get("lieu", ""), request.form["type_objet"],
-                      request.form["whatsapp"], maintenant(), u["id"]))
+        conn.execute("INSERT INTO perdus (objet, lieu, type_objet, whatsapp, date_depot, user_id) VALUES (?, ?, ?, ?, ?, ?)", (request.form["objet"], request.form.get("lieu", ""), request.form["type_objet"], request.form["whatsapp"], maintenant(), u["id"]))
         conn.commit()
         conn.close()
         return style + "<h1>✅ Reçu !</h1>" + menu()
@@ -665,9 +643,7 @@ def covoiturage():
         if not u:
             return redirect("/connexion")
         conn = base()
-        conn.execute("INSERT INTO trajets (depart, arrivee, heure, prix, whatsapp, date_depot, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                     (request.form["depart"], request.form["arrivee"], request.form.get("heure", ""),
-                      request.form.get("prix", ""), request.form["whatsapp"], maintenant(), u["id"]))
+        conn.execute("INSERT INTO trajets (depart, arrivee, heure, prix, whatsapp, date_depot, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (request.form["depart"], request.form["arrivee"], request.form.get("heure", ""), request.form.get("prix", ""), request.form["whatsapp"], maintenant(), u["id"]))
         conn.commit()
         conn.close()
         return style + "<h1>✅ Trajet reçu !</h1>" + menu()
@@ -717,8 +693,7 @@ def admin():
         <p><button>Entrer</button></p></form>""" + menu()
     if request.method == "POST" and "pub_titre" in request.form:
         conn = base()
-        conn.execute("INSERT INTO pubs (titre, texte, whatsapp) VALUES (?, ?, ?)",
-                     (request.form["pub_titre"], request.form.get("pub_texte", ""), request.form.get("pub_whatsapp", "")))
+        conn.execute("INSERT INTO pubs (titre, texte, whatsapp) VALUES (?, ?, ?)", (request.form["pub_titre"], request.form.get("pub_texte", ""), request.form.get("pub_whatsapp", "")))
         conn.commit()
         conn.close()
         return redirect("/admin")
@@ -810,8 +785,7 @@ def admin_action(table, action, id):
     conn.commit()
     conn.close()
     if ligne and action in ["valider", "rejeter"]:
-        noms = {"annonces": ligne["titre"], "demandes": ligne["titre"],
-                "perdus": ligne["objet"], "trajets": f'{ligne["depart"]} → {ligne["arrivee"]}'}
+        noms = {"annonces": ligne["titre"], "demandes": ligne["titre"], "perdus": ligne["objet"], "trajets": f'{ligne["depart"]} → {ligne["arrivee"]}'}
         emoji = "✅ validée, elle est en ligne !" if action == "valider" else "❌ rejetée par l'admin."
         notifier(ligne["user_id"], f"📩 Ton annonce « {noms[table]} » a été {emoji}")
         if table == "annonces" and action == "valider":
