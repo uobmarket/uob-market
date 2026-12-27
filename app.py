@@ -876,6 +876,21 @@ def admin():
     expirer_annonces()
     conn = base()
     html = style + "<h1>🗂 Tableau de bord admin</h1>" + menu() + '<a href="/admin/deconnexion">Se déconnecter admin</a>'
+       aujourd_hui = datetime.now().strftime("%Y-%m-%d")
+    html += "<h2>🍽️ Resto CNOU : publier un menu</h2>"
+    html += f"""
+    <form method="post" action="/resto-cnou" enctype="multipart/form-data">
+        <input type="hidden" name="retour" value="admin">
+        <p><input name="titre" placeholder="Plat, ex: Poulet braisé + riz" size="40" required></p>
+        <p><input name="description" placeholder="Détails, ex: avec banane plantain" size="40"></p>
+        <p><input name="prix" placeholder="Prix en FCFA, ex: 500" size="40"></p>
+        <p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select>
+        <input type="date" name="date_menu" value="{aujourd_hui}"></p>
+        <p>📸 Photo du plat : <input type="file" name="photo" accept="image/*"></p>
+        <p><button>Publier le menu CNOU</button></p>
+    </form>"""
+    for m in conn.execute("SELECT * FROM menus_cnou ORDER BY date_menu DESC, id DESC").fetchall():
+        html += f'<div class="annonce"><p>🍽️ {m["titre"]} | {m["moment"]} | {m["date_menu"]} | {m["prix"]} FCFA</p><a href="/resto-cnou/supprimer/{m["id"]}">🗑 Supprimer</a></div>'
     html += "<h2>📢 Publicités</h2>"
     html += """<form method="post">
         <p><input name="pub_titre" placeholder="Titre de la pub" size="40" required></p>
