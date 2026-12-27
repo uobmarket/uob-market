@@ -33,7 +33,15 @@ def init_base():
     conn.execute("CREATE TABLE IF NOT EXISTS menus_cnou (id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, description TEXT, prix TEXT, moment TEXT, date_menu TEXT, photo TEXT, date_depot TEXT)")
     conn.commit(); conn.close()
 init_base()
-style = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>UOB MARKET</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#202124"><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}</script><style>body{background:#202124;color:white;font-family:Arial;text-align:center;margin:0;padding:25px 15px 60px}h1{font-size:38px}.logo{font-size:42px;margin:55px 0 8px}.logo-icon{background:#f9ab00;border-radius:50%;padding:10px 13px;font-size:30px}.logo b{color:#f9ab00}.slogan{color:#bdc1c6}a{background:#303134;color:#e8eaed;padding:10px 16px;margin:4px;text-decoration:none;font-size:14px;border-radius:25px;display:inline-block}.annonce{background:#303134;border-radius:20px;padding:18px;margin:15px auto;max-width:620px;text-align:left}.annonce img{max-width:100%;border-radius:12px}.pub{background:#f9ab00;color:black;border-radius:20px;padding:15px;margin:15px auto;max-width:620px}input,select{background:#303134;color:white;border:1px solid #5f6368;padding:12px 16px;border-radius:25px;margin:4px}.recherche{max-width:680px;margin:0 auto 18px;background:#303134;border-radius:30px;padding:6px;display:flex}.recherche input{flex:1;background:none;border:0;outline:none}.recherche button{background:none;border:0;font-size:20px}button{background:#303134;color:white;border:1px solid #5f6368;padding:11px 22px;border-radius:25px;cursor:pointer}</style></head><body>"""
+style = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>UOB MARKET</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#202124"><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}</script><style>body{background:#202124;color:white;font-family:Arial;text-align:center;margin:0;padding:25px 15px 60px}h1{font-size:38px}.logo{font-size:42px;margin:55px 0 8px}.logo-icon{background:#f9ab00;border-radius:50%;padding:10px 13px;font-size:30px}.logo b{color:#f9ab00}.slogan{color:#bdc1c6}a{background:#303134;color:#e8eaed;padding:10px 16px;margin:4px;text-decoration:none;font-size:14px;border-radius:25px;display:inline-block}.annonce{background:#303134;border-radius:20px;padding:18px;margin:15px auto;max-width:620px;text-align:left}.annonce img{max-width:100%;border-radius:12px}.pub{background:#f9ab00;color:black;border-radius:20px;padding:15px;margin:15px auto;max-width:620px}input,select{background:#303134;color:white;border:1px solid #5f6368;padding:12px 16px;border-radius:25px;margin:4px}.recherche{max-width:680px;margin:0 auto 18px;background:#303134;border-radius:30px;padding:6px;display:flex}.recherche input{flex:1;background:none;border:0;outline:none}.recherche button{background:none;border:0;font-size:20px}button{background:#303134;color:white;border:1px solid #5f6368;padding:11px 22px;border-radius:25px;cursor:pointer}.diaporama{position:relative;height:320px;max-width:900px;margin:20px auto;overflow:hidden;border-radius:20px}.diaporama img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s}.diaporama img.active{opacity:1}.diaporama-texte{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;background:rgba(0,0,0,.35);padding:15px}.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;max-width:900px;margin:20px auto}.carte{height:130px;border-radius:16px;background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:12px;color:white;font-weight:bold;font-size:17px;box-shadow:inset 0 0 0 1000px rgba(0,0,0,.35);margin:0}.entete{height:210px;max-width:900px;margin:0 auto 20px;border-radius:20px;background-size:cover;background-position:center;color:white;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1000px rgba(0,0,0,.45);padding:15px}</style></head><body>"""
+def diaporama():
+    photos = "".join([f'<img src="/static/images/accueil{i}.jpg" class="{"active" if i==1 else ""}">' for i in range(1,5)])
+    return f'''<div class="diaporama">{photos}<div class="diaporama-texte"><h1>UOB MARKET</h1><p>Le marché des étudiants, par les étudiants</p></div></div><script>let i=0;const p=document.querySelectorAll('.diaporama img');setInterval(()=>{{p[i].classList.remove('active');i=(i+1)%p.length;p[i].classList.add('active')}},3500);</script>'''
+def entete(titre, photo):
+    return f'<div class="entete" style="background-image:url(/static/images/{photo})"><h1>{titre}</h1></div>'
+def cartes_options():
+    options = [("🛒 Marché","marche.jpg","/"),("📚 Cours","cours.jpg","/cours"),("🍽️ Resto CNOU","resto.jpg","/resto-cnou"),("🎒 Perdus/Trouvés","perdus.jpg","/perdus"),("🚗 Covoiturage","covoiturage.jpg","/covoiturage"),("🏠 Logement","logement.jpg","/?categorie=Logement"),("💼 Jobs et services","jobs.jpg","/?categorie=Services"),("🖨️ Impression","jobs.jpg","/impression")]
+    return '<div class="cartes">' + "".join([f'<a class="carte" href="{lien}" style="background-image:url(/static/images/{photo})"><span>{titre}</span></a>' for titre,photo,lien in options]) + '</div>'
 @app.route("/manifest.json")
 def manifest(): return jsonify({"name":"UOB MARKET","short_name":"UOB MARKET","start_url":"/","display":"standalone","background_color":"#202124","theme_color":"#202124","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]})
 @app.route("/icon.svg")
@@ -133,9 +141,11 @@ def accueil():
     req+=" ORDER BY (epingle_jusqua IS NOT NULL AND epingle_jusqua>?) DESC, id DESC"; par.append(datetime.now().isoformat())
     conn=base(); ann=conn.execute(req,par).fetchall(); pubs=conn.execute("SELECT * FROM pubs ORDER BY id DESC").fetchall(); conn.close()
     html=style+'<h1 class="logo"><span class="logo-icon">🛍️</span>UOB <b>MARKET</b></h1><p class="slogan">Achète et vends entre étudiants de l\'UOB</p>'
+    html+=diaporama()+cartes_options()
     html+=f'<form class="recherche"><input name="q" placeholder="Chercher..." value="{q}"><button>🔍</button></form>'+menu()
     for p in pubs: html+=f'<div class="pub"><h3>📢 {p["titre"]}</h3><p>{p["texte"]}</p><a href="https://wa.me/{p["whatsapp"]}">💬 Contacter</a></div>'
     html+="<h2>Annonces validées</h2>"+("".join([afficher(a) for a in ann]) or "<p>Aucune annonce.</p>")
+    html+='<p class="slogan">Initiative étudiante indépendante, non affiliée à l\'UOB ni au CNOU.</p>'
     return html
 @app.route("/cours", methods=["GET","POST"])
 def cours():
@@ -146,7 +156,7 @@ def cours():
         if f and f.filename: os.makedirs("static/cours",exist_ok=True); nom=f.filename.replace(" ","_"); f.save(os.path.join("static/cours",nom))
         conn=base(); conn.execute("INSERT INTO cours (titre,matiere,filiere,niveau,type_doc,fichier,lien,date_depot,user_id) VALUES (?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("matiere",""),request.form.get("filiere",""),request.form.get("niveau",""),request.form.get("type_doc","Cours"),nom,request.form.get("lien",""),maintenant(),u["id"])); conn.commit(); conn.close(); return style+"<h1>✅ Cours reçu !</h1>"+menu()
     conn=base(); liste=conn.execute("SELECT * FROM cours WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
-    html=style+"<h1>📚 Cours</h1>"+menu()+'<form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Titre" required></p><p><input name="matiere" placeholder="Matière"></p><p><input name="filiere" placeholder="Filière"></p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc"><option>Cours</option><option>TD corrigé</option><option>Ancien sujet</option><option>Résumé</option></select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
+    html=style+entete("📚 Cours","cours.jpg")+menu()+'<form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Titre" required></p><p><input name="matiere" placeholder="Matière"></p><p><input name="filiere" placeholder="Filière"></p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc"><option>Cours</option><option>TD corrigé</option><option>Ancien sujet</option><option>Résumé</option></select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
     for c in liste: html+=f'<div class="annonce"><h3>📚 {c["titre"]}</h3><p>{c["matiere"]} | {c["filiere"]} | {c["niveau"]}</p><a href="/cours/telecharger/{c["id"]}">⬇️ Télécharger</a></div>'
     return html
 @app.route("/cours/telecharger/<int:id>")
@@ -163,7 +173,7 @@ def impression():
         if not u: return redirect("/connexion")
         conn=base(); conn.execute("INSERT INTO impressions (quartier,prix_page,couleur,details,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?,?)", (request.form["quartier"],request.form["prix_page"],request.form.get("couleur",""),request.form.get("details",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+"<h1>✅ Reçu !</h1>"+menu()
     conn=base(); liste=conn.execute("SELECT * FROM impressions WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
-    html=style+"<h1>🖨️ Impression</h1>"+menu()+'<form method="post"><p><input name="quartier" placeholder="Quartier" required></p><p><input name="prix_page" placeholder="Prix par page" required></p><p><select name="couleur"><option>Noir et blanc</option><option>Couleur</option></select></p><p><input name="details" placeholder="Détails"></p><p><input name="whatsapp" placeholder="WhatsApp" required></p><p><button>Publier</button></p></form>'
+    html=style+entete("🖨️ Impression","jobs.jpg")+menu()+'<form method="post"><p><input name="quartier" placeholder="Quartier" required></p><p><input name="prix_page" placeholder="Prix par page" required></p><p><select name="couleur"><option>Noir et blanc</option><option>Couleur</option></select></p><p><input name="details" placeholder="Détails"></p><p><input name="whatsapp" placeholder="WhatsApp" required></p><p><button>Publier</button></p></form>'
     for i in liste: html+=f'<div class="annonce"><h3>🖨️ {i["quartier"]} - {i["prix_page"]} FCFA/page</h3><p>{i["details"]}</p><a href="https://wa.me/{i["whatsapp"]}">💬 Contacter</a></div>'
     return html
 @app.route("/resto-cnou", methods=["GET","POST"])
@@ -175,7 +185,7 @@ def resto_cnou():
         conn=base(); conn.execute("INSERT INTO menus_cnou (titre,description,prix,moment,date_menu,photo,date_depot) VALUES (?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("description",""),request.form.get("prix",""),request.form.get("moment","Midi"),request.form.get("date_menu",""),nom,maintenant())); conn.commit(); conn.close()
         return redirect("/admin" if request.form.get("retour")=="admin" else "/resto-cnou")
     conn=base(); menus=conn.execute("SELECT * FROM menus_cnou ORDER BY date_menu DESC, id DESC").fetchall(); conn.close()
-    html=style+"<h1>🍽️ Resto CNOU</h1>"+menu()
+    html=style+entete("🍽️ Resto CNOU","resto.jpg")+menu()
     if session.get("admin"):
         auj=datetime.now().strftime("%Y-%m-%d")
         html+=f'<h2>👩‍🍳 Publier un plat</h2><form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Plat" required></p><p><input name="description" placeholder="Détails"></p><p><input name="prix" placeholder="Prix"></p><p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select><input type="date" name="date_menu" value="{auj}"></p><p><input type="file" name="photo" accept="image/*"></p><p><button>Publier</button></p></form>'
@@ -195,7 +205,7 @@ def annonce(id):
         conn.execute("INSERT INTO commentaires (annonce_id,user_id,nom,texte,date_envoi) VALUES (?,?,?,?,?)", (id,u["id"],u["nom"],request.form["texte"],maintenant())); conn.commit(); conn.close(); return redirect(f"/annonce/{id}")
     conn.execute("UPDATE annonces SET vues=vues+1 WHERE id=?", (id,)); conn.commit(); a=conn.execute("SELECT * FROM annonces WHERE id=?", (id,)).fetchone(); com=conn.execute("SELECT * FROM commentaires WHERE annonce_id=? ORDER BY id DESC", (id,)).fetchall(); conn.close()
     if not a: return style+"<h1>Introuvable</h1>"+menu()
-    html=style+"<h1>Détail</h1>"+menu()+afficher(a)+f'<div class="annonce"><a href="https://wa.me/{a["whatsapp"]}">💬 Contacter le vendeur</a></div><div class="annonce"><h3>💬 Commentaires</h3>'
+    html=style+entete("🛒 Marché","marche.jpg")+menu()+afficher(a)+f'<div class="annonce"><a href="https://wa.me/{a["whatsapp"]}">💬 Contacter le vendeur</a></div><div class="annonce"><h3>💬 Commentaires</h3>'
     if u: html+='<form method="post"><p><input name="texte" required></p><p><button>Commenter</button></p></form>'
     for c in com: html+=f'<p><b>{c["nom"]}</b> : {c["texte"]}</p>'
     return html+"</div>"
@@ -232,7 +242,7 @@ def publier():
         cur=conn.execute("INSERT INTO annonces (titre,description,prix,quartier,whatsapp,photo,date_depot,categorie,type_offre,echange,user_id,date_expiration) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],"",maintenant(),request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),request.form.get("echange",""),u["id"],exp)); conn.commit(); num=cur.lastrowid; conn.close(); prem=sauver_photos(num)
         if prem: conn=base(); conn.execute("UPDATE annonces SET photo=? WHERE id=?", (prem,num)); conn.commit(); conn.close()
         return style+f"<h1>✅ Annonce reçue ! N° {num}</h1>"+menu()
-    return style+"<h1>Publier</h1>"+menu()+formulaire_annonce(whatsapp=u["whatsapp"])
+    return style+entete("🛒 Publier","marche.jpg")+menu()+formulaire_annonce(whatsapp=u["whatsapp"])
 @app.route("/mes-annonces")
 def mes_annonces():
     u=utilisateur_connecte()
@@ -270,7 +280,7 @@ def je_cherche():
         if not u: return redirect("/connexion")
         conn=base(); conn.execute("INSERT INTO demandes (titre,budget,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?)", (request.form["titre"],request.form.get("budget",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+"<h1>✅ Reçu</h1>"+menu()
     conn=base(); d=conn.execute("SELECT * FROM demandes WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
-    return style+"<h1>🔎 Je cherche</h1>"+menu()+'<form method="post"><p><input name="titre" required></p><p><input name="budget"></p><p><input name="whatsapp" required></p><p><button>Publier</button></p></form>'+"".join([f'<div class="annonce"><h3>🔎 {x["titre"]}</h3><p>{x["budget"]} FCFA</p><a href="https://wa.me/{x["whatsapp"]}">💬</a></div>' for x in d])
+    return style+entete("🔎 Je cherche","marche.jpg")+menu()+'<form method="post"><p><input name="titre" required></p><p><input name="budget"></p><p><input name="whatsapp" required></p><p><button>Publier</button></p></form>'+"".join([f'<div class="annonce"><h3>🔎 {x["titre"]}</h3><p>{x["budget"]} FCFA</p><a href="https://wa.me/{x["whatsapp"]}">💬</a></div>' for x in d])
 @app.route("/perdus", methods=["GET","POST"])
 def perdus():
     u=utilisateur_connecte()
@@ -278,7 +288,7 @@ def perdus():
         if not u: return redirect("/connexion")
         conn=base(); conn.execute("INSERT INTO perdus (objet,lieu,type_objet,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?)", (request.form["objet"],request.form.get("lieu",""),request.form["type_objet"],request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+"<h1>✅ Reçu</h1>"+menu()
     conn=base(); o=conn.execute("SELECT * FROM perdus WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
-    return style+"<h1>🎒 Perdus/Trouvés</h1>"+menu()+'<form method="post"><p><select name="type_objet"><option>Perdu</option><option>Trouvé</option></select></p><p><input name="objet" required></p><p><input name="lieu"></p><p><input name="whatsapp" required></p><p><button>Publier</button></p></form>'+"".join([f'<div class="annonce"><h3>{x["type_objet"]} : {x["objet"]}</h3><p>{x["lieu"]}</p><a href="https://wa.me/{x["whatsapp"]}">💬</a></div>' for x in o])
+    return style+entete("🎒 Perdus/Trouvés","perdus.jpg")+menu()+'<form method="post"><p><select name="type_objet"><option>Perdu</option><option>Trouvé</option></select></p><p><input name="objet" required></p><p><input name="lieu"></p><p><input name="whatsapp" required></p><p><button>Publier</button></p></form>'+"".join([f'<div class="annonce"><h3>{x["type_objet"]} : {x["objet"]}</h3><p>{x["lieu"]}</p><a href="https://wa.me/{x["whatsapp"]}">💬</a></div>' for x in o])
 @app.route("/covoiturage", methods=["GET","POST"])
 def covoiturage():
     u=utilisateur_connecte()
@@ -286,7 +296,7 @@ def covoiturage():
         if not u: return redirect("/connexion")
         conn=base(); conn.execute("INSERT INTO trajets (depart,arrivee,heure,prix,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?,?)", (request.form["depart"],request.form["arrivee"],request.form.get("heure",""),request.form.get("prix",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+"<h1>✅ Reçu</h1>"+menu()
     conn=base(); t=conn.execute("SELECT * FROM trajets WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
-    return style+"<h1>🚗 Covoiturage</h1>"+menu()+'<form method="post"><p><input name="depart" required></p><p><input name="arrivee" required></p><p><input name="heure"></p><p><input name="prix"></p><p><input name="whatsapp" required></p><p><button>Proposer</button></p></form>'+"".join([f'<div class="annonce"><h3>🚗 {x["depart"]} → {x["arrivee"]}</h3><p>{x["heure"]} | {x["prix"]} FCFA</p><a href="https://wa.me/{x["whatsapp"]}">💬</a></div>' for x in t])
+    return style+entete("🚗 Covoiturage","covoiturage.jpg")+menu()+'<form method="post"><p><input name="depart" required></p><p><input name="arrivee" required></p><p><input name="heure"></p><p><input name="prix"></p><p><input name="whatsapp" required></p><p><button>Proposer</button></p></form>'+"".join([f'<div class="annonce"><h3>🚗 {x["depart"]} → {x["arrivee"]}</h3><p>{x["heure"]} | {x["prix"]} FCFA</p><a href="https://wa.me/{x["whatsapp"]}">💬</a></div>' for x in t])
 @app.route("/suivi", methods=["GET","POST"])
 def suivi():
     html=style+"<h1>🔎 Suivi</h1>"+menu()+'<form method="post"><p><input name="numero" required></p><p><button>Vérifier</button></p></form>'
@@ -349,7 +359,7 @@ def deconnexion_admin(): session.pop("admin",None); return redirect("/")
 @app.route("/regles")
 def regles(): return style+"<h1>📜 Règles</h1>"+menu()+"<div class='annonce'><p>Réservé aux étudiants. Interdit : armes, drogues, faux documents, produits volés. Ne paie jamais à l'avance, retrouve-toi dans un lieu public du campus.</p></div>"
 @app.route("/a-propos")
-def a_propos(): return style+"<h1>À propos</h1>"+menu()+"<p>UOB MARKET, le marché des étudiants de l'UOB.</p>"
+def a_propos(): return style+"<h1>À propos</h1>"+menu()+"<p>UOB MARKET, le marché des étudiants de l'UOB.</p><p>Initiative étudiante indépendante, non affiliée à l'UOB ni au CNOU.</p>"
 @app.route("/contact")
 def contact(): return style+"<h1>Contact</h1>"+menu()+'<a href="https://wa.me/24162864028">💬 WhatsApp admin</a>'
 @app.route("/robots.txt")
