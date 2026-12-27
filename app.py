@@ -68,6 +68,14 @@ def init_base():
         id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, texte TEXT, whatsapp TEXT)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS resets (
         id INTEGER PRIMARY KEY AUTOINCREMENT, numero_etudiant TEXT, code TEXT, date_demande TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS cours (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, matiere TEXT, filiere TEXT,
+        niveau TEXT, type_doc TEXT, fichier TEXT, lien TEXT, statut TEXT DEFAULT 'en_attente',
+        date_depot TEXT, user_id INTEGER, telechargements INTEGER DEFAULT 0)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS impressions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, quartier TEXT, prix_page TEXT, couleur TEXT,
+        details TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente',
+        date_depot TEXT, user_id INTEGER)""")
     conn.commit()
     conn.close()
 
@@ -78,20 +86,35 @@ style = """
 <meta charset="utf-8">
 <meta name="google-site-verification" content="dtaJIV2SBTtpLh6VrpTDdtaBrXVpioQpBqwQMRuX6xM" />
 <title>UOB MARKET - Le marché des étudiants de l'UOB</title>
-<meta name="description" content="UOB MARKET : achète et vends entre étudiants de l'Université Omar Bongo à Libreville. Livres, téléphones, vêtements, logement, covoiturage et objets perdus.">
+<meta name="description" content="UOB MARKET : achète et vends entre étudiants de l'Université Omar Bongo à Libreville. Livres, téléphones, vêtements, logement, covoiturage, cours PDF, impression et objets perdus.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#202124">
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}</script>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
 <style>
-body { background: linear-gradient(rgba(0,0,0,0.75), rgba(0,0,0,0.75)), url("https://www.preprod.union.sonapresse.com/sites/default/files/166373.HR.jpg"); background-size: cover; background-position: center; background-attachment: fixed; color: white; font-family: Arial; text-align: center; padding-top: 40px; }
-h1 { color: yellow; font-size: 45px; }
-p { font-size: 20px; }
-a { background: yellow; color: black; padding: 10px 18px; margin: 4px; text-decoration: none; font-weight: bold; border-radius: 25px; display: inline-block; }
-.annonce { background: rgba(255,255,255,0.1); border-radius: 15px; padding: 15px; margin: 15px auto; max-width: 520px; }
-.pub { background: yellow; color: black; border-radius: 15px; padding: 15px; margin: 15px auto; max-width: 520px; }
-input, select { padding: 10px; border-radius: 10px; margin: 4px; }
-button { background: yellow; padding: 12px 30px; border-radius: 10px; font-size: 18px; cursor: pointer; }
+body { background:#202124; color:white; font-family:Arial; text-align:center; margin:0; padding:25px 15px 60px; }
+h1 { color:white; font-size:38px; }
+.logo { font-family:'Fredoka',Arial; font-size:42px; font-weight:600; margin:55px 0 8px; letter-spacing:1px; }
+.logo-icon { background:#f9ab00; border-radius:50%; padding:10px 13px; font-size:30px; vertical-align:middle; margin-right:8px; }
+.logo b { color:#f9ab00; font-weight:600; }
+.slogan { color:#bdc1c6; font-size:17px; margin:0 0 28px; }
+p { font-size:17px; }
+a { background:#303134; color:#e8eaed; padding:10px 16px; margin:4px; text-decoration:none; font-size:14px; border-radius:25px; display:inline-block; }
+a:hover { background:#3c4043; }
+.annonce { background:#303134; border-radius:20px; padding:18px; margin:15px auto; max-width:620px; text-align:left; }
+.annonce img { max-width:100%; height:auto; border-radius:12px; }
+.pub { background:#f9ab00; color:black; border-radius:20px; padding:15px; margin:15px auto; max-width:620px; }
+.pub a { background:black; color:white; }
+input, select { background:#303134; color:white; border:1px solid #5f6368; padding:12px 16px; border-radius:25px; margin:4px; font-size:15px; }
+input::placeholder { color:#9aa0a6; }
+.recherche { max-width:680px; margin:0 auto 18px; background:#303134; border:1px solid #5f6368; border-radius:30px; padding:6px 8px 6px 20px; display:flex; align-items:center; }
+.recherche:hover { box-shadow:0 1px 6px rgba(0,0,0,.5); }
+.recherche input { flex:1; background:none; border:0; margin:0; padding:10px 0; outline:none; font-size:16px; }
+.recherche button { background:none; border:0; font-size:20px; padding:8px 14px; }
+button { background:#303134; color:white; border:1px solid #5f6368; padding:11px 22px; border-radius:25px; font-size:15px; cursor:pointer; }
+button:hover { background:#3c4043; }
+@media(max-width:600px){ .logo{font-size:34px; margin-top:45px;} .logo-icon{font-size:24px; padding:8px 10px;} }
 </style>
 </head><body>
 """
@@ -99,12 +122,12 @@ button { background: yellow; padding: 12px 30px; border-radius: 10px; font-size:
 @app.route("/manifest.json")
 def manifest():
     return jsonify({"name": "UOB MARKET", "short_name": "UOB MARKET", "start_url": "/",
-                    "display": "standalone", "background_color": "#000000", "theme_color": "#000000",
+                    "display": "standalone", "background_color": "#202124", "theme_color": "#202124",
                     "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"}]})
 
 @app.route("/icon.svg")
 def icon():
-    return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="black"/><text x="50" y="68" font-size="55" text-anchor="middle">🛒</text></svg>', mimetype="image/svg+xml")
+    return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#f9ab00"/><text x="50" y="68" font-size="55" text-anchor="middle">🛍️</text></svg>', mimetype="image/svg+xml")
 
 @app.route("/sw.js")
 def sw():
@@ -122,7 +145,7 @@ def utilisateur_connecte():
     return u
 
 def menu():
-    html = """<a href="/">🛒 Accueil</a><a href="/publier">Publier</a><a href="/je-cherche">🔎 Je cherche</a>
+    html = """<a href="/">🛒 Accueil</a><a href="/publier">Publier</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a>
     <a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a>
     <a href="/favoris">❤️ Favoris</a><a href="/suivi">Suivi</a>"""
     u = utilisateur_connecte()
@@ -354,20 +377,115 @@ def accueil():
     pubs = conn.execute("SELECT * FROM pubs ORDER BY id DESC").fetchall()
     conn.close()
     options = "".join([f'<option {"selected" if c == categorie else ""}>{c}</option>' for c in CATEGORIES])
-    html = style + "<h1>🛒 UOB MARKET</h1>" + menu()
-    for pub in pubs:
-        html += f'<div class="pub"><h3>📢 {pub["titre"]}</h3><p>{pub["texte"]}</p><a href="https://wa.me/{pub["whatsapp"]}" target="_blank">💬 Contacter</a></div>'
+    html = style + '<h1 class="logo"><span class="logo-icon">🛍️</span>UOB <b>MARKET</b></h1><p class="slogan">Achète et vends entre étudiants de l\'UOB</p>'
     html += f"""
-    <form><input name="q" placeholder="Produit ou quartier..." value="{q}">
-    <select name="categorie"><option value="">Toutes catégories</option>{options}</select>
+    <form class="recherche"><input name="q" placeholder="Chercher un téléphone, un livre, un quartier..." value="{q}">
+    <button>🔍</button></form>
+    <form><select name="categorie"><option value="">Toutes catégories</option>{options}</select>
     <select name="tri"><option value="">Plus récentes</option>
     <option value="prix_asc">Prix croissant</option><option value="prix_desc">Prix décroissant</option>
     <option value="populaires">Plus vues</option></select>
-    <button>Rechercher</button></form><h2>Annonces validées</h2>"""
+    <button>Filtrer</button></form>"""
+    html += menu()
+    for pub in pubs:
+        html += f'<div class="pub"><h3>📢 {pub["titre"]}</h3><p>{pub["texte"]}</p><a href="https://wa.me/{pub["whatsapp"]}" target="_blank">💬 Contacter</a></div>'
+    html += "<h2>Annonces validées</h2>"
     if not annonces:
         html += "<p>Aucune annonce. Publie la première !</p>"
     for a in annonces:
         html += afficher(a)
+    return html
+
+@app.route("/cours", methods=["GET", "POST"])
+def cours():
+    u = utilisateur_connecte()
+    if request.method == "POST":
+        if not u:
+            return redirect("/connexion")
+        fichier = request.files.get("fichier")
+        nom_fichier = ""
+        if fichier and fichier.filename:
+            os.makedirs("static/cours", exist_ok=True)
+            nom_fichier = fichier.filename.replace(" ", "_")
+            fichier.save(os.path.join("static/cours", nom_fichier))
+        if not nom_fichier and not request.form.get("lien"):
+            return style + "<h1>⚠️ Ajoute un fichier PDF ou un lien</h1>" + menu()
+        conn = base()
+        conn.execute("INSERT INTO cours (titre, matiere, filiere, niveau, type_doc, fichier, lien, date_depot, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     (request.form["titre"], request.form.get("matiere", ""), request.form.get("filiere", ""), request.form.get("niveau", ""), request.form.get("type_doc", "Cours"), nom_fichier, request.form.get("lien", ""), maintenant(), u["id"]))
+        conn.commit()
+        conn.close()
+        return style + "<h1>✅ Cours reçu !</h1><p>⏳ En attente de validation par l'admin.</p>" + menu()
+    q = request.args.get("q", "")
+    conn = base()
+    if q:
+        liste = conn.execute("SELECT * FROM cours WHERE statut='validee' AND (titre LIKE ? OR matiere LIKE ? OR filiere LIKE ?) ORDER BY telechargements DESC, id DESC", (f"%{q}%", f"%{q}%", f"%{q}%")).fetchall()
+    else:
+        liste = conn.execute("SELECT * FROM cours WHERE statut='validee' ORDER BY telechargements DESC, id DESC").fetchall()
+    conn.close()
+    html = style + "<h1>📚 Cours, TD et sujets</h1>" + menu() + f"""
+    <form class="recherche"><input name="q" placeholder="Chercher une matière, une filière..." value="{q}"><button>🔍</button></form>
+    <h2>Partager un document</h2>
+    <form method="post" enctype="multipart/form-data">
+        <p><input name="titre" placeholder="Titre, ex: Droit constitutionnel chapitre 1" size="40" required></p>
+        <p><input name="matiere" placeholder="Matière" size="40"></p>
+        <p><input name="filiere" placeholder="Filière, ex: Droit, Économie, Lettres..." size="40"></p>
+        <p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option><option>Autre</option></select>
+        <select name="type_doc"><option>Cours</option><option>TD corrigé</option><option>Ancien sujet</option><option>Résumé</option><option>Exposé</option></select></p>
+        <p>📄 Fichier PDF : <input type="file" name="fichier" accept=".pdf,.doc,.docx,.ppt,.pptx"></p>
+        <p><input name="lien" placeholder="Ou lien Google Drive du document" size="40"></p>
+        <p><button>Partager</button></p>
+    </form><h2>Documents disponibles</h2>"""
+    if not liste:
+        html += "<p>Aucun document pour le moment. Partage le premier !</p>"
+    for c in liste:
+        html += f'<div class="annonce"><h3>📚 {c["titre"]}</h3><p>{c["type_doc"]} | {c["matiere"]} | {c["filiere"]} | {c["niveau"]}</p><p>⬇️ {c["telechargements"]} téléchargements | {c["date_depot"]}</p><a href="/cours/telecharger/{c["id"]}" target="_blank">⬇️ Télécharger</a></div>'
+    return html
+
+@app.route("/cours/telecharger/<int:id>")
+def telecharger_cours(id):
+    conn = base()
+    c = conn.execute("SELECT * FROM cours WHERE id=? AND statut='validee'", (id,)).fetchone()
+    if c:
+        conn.execute("UPDATE cours SET telechargements = telechargements + 1 WHERE id=?", (id,))
+        conn.commit()
+    conn.close()
+    if not c:
+        return style + "<h1>Document introuvable</h1>" + menu()
+    if c["lien"]:
+        return redirect(c["lien"])
+    return redirect(f"/static/cours/{c['fichier']}")
+
+@app.route("/impression", methods=["GET", "POST"])
+def impression():
+    u = utilisateur_connecte()
+    if request.method == "POST":
+        if not u:
+            return redirect("/connexion")
+        conn = base()
+        conn.execute("INSERT INTO impressions (quartier, prix_page, couleur, details, whatsapp, date_depot, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     (request.form["quartier"], request.form["prix_page"], request.form.get("couleur", "Noir et blanc"), request.form.get("details", ""), request.form["whatsapp"], maintenant(), u["id"]))
+        conn.commit()
+        conn.close()
+        return style + "<h1>✅ Service reçu !</h1><p>⏳ En attente de validation par l'admin.</p>" + menu()
+    conn = base()
+    liste = conn.execute("SELECT * FROM impressions WHERE statut='validee' ORDER BY CAST(REPLACE(prix_page, ' ', '') AS INTEGER) ASC, id DESC").fetchall()
+    conn.close()
+    html = style + "<h1>🖨️ Impression entre étudiants</h1>" + menu() + f"""
+    <p>Tu as une imprimante ? Propose ton service. Tu dois imprimer un exposé ? Contacte un étudiant près de chez toi.</p>
+    <h2>Proposer mon imprimante</h2>
+    <form method="post">
+        <p><input name="quartier" placeholder="Quartier, ex: Akanda, PK8, Cité U..." size="40" required></p>
+        <p><input name="prix_page" placeholder="Prix par page en FCFA, ex: 50" size="40" required></p>
+        <p><select name="couleur"><option>Noir et blanc</option><option>Couleur</option><option>Noir et blanc + couleur</option></select></p>
+        <p><input name="details" placeholder="Détails, ex: dispo jusqu'à 22h, reliure possible" size="40"></p>
+        <p><input name="whatsapp" placeholder="Ton WhatsApp" size="40" value="{u['whatsapp'] if u else ''}" required></p>
+        <p><button>Publier mon service</button></p>
+    </form><h2>Imprimantes disponibles</h2>"""
+    if not liste:
+        html += "<p>Aucun service pour le moment. Propose le premier !</p>"
+    for i in liste:
+        html += f'<div class="annonce"><h3>🖨️ {i["quartier"]} - {i["prix_page"]} FCFA / page</h3><p>{i["couleur"]}</p><p>{i["details"]}</p><a href="https://wa.me/{i["whatsapp"]}?text=Bonjour,%20je%20veux%20imprimer%20un%20document%20via%20UOB%20MARKET" target="_blank">💬 Imprimer chez lui</a></div>'
     return html
 
 @app.route("/annonce/<int:id>", methods=["GET", "POST"])
@@ -717,6 +835,12 @@ def admin():
     html += "<h2>🛒 Annonces</h2>"
     for a in conn.execute("SELECT * FROM annonces ORDER BY demande_epingle DESC, signalements DESC, id DESC").fetchall():
         html += afficher(a, admin=True)
+    html += "<h2>📚 Cours, TD et sujets</h2>"
+    for c in conn.execute("SELECT * FROM cours ORDER BY id DESC").fetchall():
+        html += f'<div class="annonce"><p>{c["titre"]} | {c["type_doc"]} | {c["matiere"]} | {c["filiere"]} {c["niveau"]} | {c["statut"]} | ⬇️ {c["telechargements"]}</p><a href="/admin/cours/valider/{c["id"]}">✅</a><a href="/admin/cours/rejeter/{c["id"]}">❌</a><a href="/admin/cours/supprimer/{c["id"]}">🗑</a></div>'
+    html += "<h2>🖨️ Impression</h2>"
+    for i in conn.execute("SELECT * FROM impressions ORDER BY id DESC").fetchall():
+        html += f'<div class="annonce"><p>{i["quartier"]} | {i["prix_page"]} FCFA/page | {i["couleur"]} | {i["statut"]} | {i["whatsapp"]}</p><a href="/admin/impressions/valider/{i["id"]}">✅</a><a href="/admin/impressions/rejeter/{i["id"]}">❌</a><a href="/admin/impressions/supprimer/{i["id"]}">🗑</a></div>'
     html += "<h2>💬 Commentaires récents</h2>"
     for c in conn.execute("SELECT * FROM commentaires ORDER BY id DESC LIMIT 20").fetchall():
         html += f'<div class="annonce"><p><b>{c["nom"]}</b> sur annonce n°{c["annonce_id"]} : {c["texte"]}</p><a href="/admin/commentaire/supprimer/{c["id"]}">🗑 Supprimer</a></div>'
@@ -766,7 +890,7 @@ def admin_epingler(id):
 
 @app.route("/admin/<table>/<action>/<int:id>")
 def admin_action(table, action, id):
-    if not session.get("admin") or table not in ["annonces", "demandes", "perdus", "trajets"]:
+    if not session.get("admin") or table not in ["annonces", "demandes", "perdus", "trajets", "cours", "impressions"]:
         return redirect("/admin")
     conn = base()
     ligne = conn.execute(f"SELECT * FROM {table} WHERE id=?", (id,)).fetchone()
@@ -785,9 +909,9 @@ def admin_action(table, action, id):
     conn.commit()
     conn.close()
     if ligne and action in ["valider", "rejeter"]:
-        noms = {"annonces": ligne["titre"], "demandes": ligne["titre"], "perdus": ligne["objet"], "trajets": f'{ligne["depart"]} → {ligne["arrivee"]}'}
+        noms = {"annonces": ligne["titre"], "demandes": ligne["titre"], "perdus": ligne["objet"], "trajets": f'{ligne["depart"]} → {ligne["arrivee"]}', "cours": ligne["titre"], "impressions": f'Impression {ligne["quartier"]}'}
         emoji = "✅ validée, elle est en ligne !" if action == "valider" else "❌ rejetée par l'admin."
-        notifier(ligne["user_id"], f"📩 Ton annonce « {noms[table]} » a été {emoji}")
+        notifier(ligne["user_id"], f"📩 « {noms[table]} » a été {emoji}")
         if table == "annonces" and action == "valider":
             conn = base()
             alertes = conn.execute("SELECT * FROM alertes WHERE user_id != ?", (ligne["user_id"] or -1,)).fetchall()
@@ -827,19 +951,21 @@ def regles():
     <p>Armes, drogues et produits illicites, médicaments, faux documents, diplômes ou travaux d'examen, comptes et mots de passe, produits volés, et tout ce que la loi gabonaise interdit. Les annonces contraires sont supprimées et le compte peut être banni définitivement.</p>
     <h3>3. Tes annonces</h3>
     <p>Tu es responsable de ce que tu publies : description honnête, prix réel, photos qui sont les tiennes et qui montrent le vrai produit. Pas de doublons, pas de spam, pas d'annonces trompeuses. Chaque annonce est vérifiée avant publication et expire après 30 jours.</p>
-    <h3>4. Les transactions</h3>
+    <h3>4. Cours et documents</h3>
+    <p>Ne dépose que des documents que tu as le droit de partager : tes cours, tes résumés, d'anciens sujets. Interdit : sujets d'examen à venir, corrigés obtenus frauduleusement, documents piratés. L'admin peut supprimer tout document douteux.</p>
+    <h3>5. Les transactions</h3>
     <p>UOB MARKET met les étudiants en contact, mais ne vend rien lui-même. L'achat, le paiement et la livraison se font directement entre l'acheteur et le vendeur, sous leur entière responsabilité. Le site ne garantit ni la qualité des produits, ni le paiement, et n'est pas partie à la transaction.</p>
-    <h3>5. Sécurité, les règles d'or</h3>
+    <h3>6. Sécurité, les règles d'or</h3>
     <p>Ne paie jamais à l'avance une personne que tu ne connais pas. Retrouve-toi toujours dans un lieu public du campus (BU, resto U, entrée principale), en journée si possible. Vérifie le produit avant de payer. Si une offre semble trop belle pour être vraie, c'est probablement une arnaque : signale-la avec le bouton 🚨.</p>
-    <h3>6. Comportement</h3>
+    <h3>7. Comportement</h3>
     <p>Insultes, harcèlement, menaces, propos discriminatoires et commentaires abusifs sont interdits, sur le site comme dans les échanges liés à une annonce.</p>
-    <h3>7. Modération</h3>
+    <h3>8. Modération</h3>
     <p>L'admin peut valider, rejeter, modifier la visibilité ou supprimer toute annonce, tout commentaire et tout compte qui ne respecte pas ces règles, sans avoir à se justifier. Les annonces épinglées et les publicités sont des services payants activés après paiement confirmé ; aucun remboursement si l'annonce est supprimée pour non-respect des règles.</p>
-    <h3>8. Tes données</h3>
+    <h3>9. Tes données</h3>
     <p>Ton nom, ton numéro étudiant et ton WhatsApp servent uniquement au fonctionnement du site. Ton WhatsApp est visible par les acheteurs pour te contacter : ne publie que le numéro que tu acceptes de montrer. Tes données ne sont pas vendues. Tu peux demander la suppression de ton compte à l'admin sur WhatsApp.</p>
-    <h3>9. Litiges</h3>
+    <h3>10. Litiges</h3>
     <p>En cas de problème entre acheteur et vendeur, essayez d'abord de régler ça entre vous. Tu peux signaler l'annonce et écrire à l'admin, qui pourra retirer l'annonce ou bannir le compte concerné, mais qui ne peut ni rembourser ni récupérer un produit à ta place.</p>
-    <h3>10. Évolution des règles</h3>
+    <h3>11. Évolution des règles</h3>
     <p>Ces règles peuvent être modifiées à tout moment. En continuant d'utiliser UOB MARKET, tu acceptes la version en vigueur.</p>
     <p><b>En t'inscrivant sur UOB MARKET, tu déclares avoir lu et accepté ces règles.</b></p>
     </div>
@@ -850,6 +976,7 @@ def a_propos():
     return style + "<h1>À propos</h1>" + menu() + """
     <p>Bienvenue sur UOB MARKET, le marché des étudiants de l'UOB.</p>
     <p>Chaque annonce est vérifiée avant publication et expire après 30 jours.</p>
+    <p>📚 Partage tes cours, TD et anciens sujets, et trouve une imprimante près de chez toi dans 🖨️ Impression.</p>
     <p>📱 Astuce : dans ton navigateur, choisis « Ajouter à l'écran d'accueil » pour installer UOB MARKET comme une appli.</p>
     <p>Retrouve-toi toujours dans un lieu public du campus.</p>"""
 
@@ -865,8 +992,8 @@ def robots():
 
 @app.route("/sitemap.xml")
 def sitemap():
-    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://uob-market-1.onrender.com/</loc></url><url><loc>https://uob-market-1.onrender.com/a-propos</loc></url><url><loc>https://uob-market-1.onrender.com/je-cherche</loc></url><url><loc>https://uob-market-1.onrender.com/perdus</loc></url><url><loc>https://uob-market-1.onrender.com/covoiturage</loc></url></urlset>', mimetype="application/xml")
+    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://uob-market-1.onrender.com/</loc></url><url><loc>https://uob-market-1.onrender.com/cours</loc></url><url><loc>https://uob-market-1.onrender.com/impression</loc></url><url><loc>https://uob-market-1.onrender.com/a-propos</loc></url><url><loc>https://uob-market-1.onrender.com/je-cherche</loc></url><url><loc>https://uob-market-1.onrender.com/perdus</loc></url><url><loc>https://uob-market-1.onrender.com/covoiturage</loc></url></urlset>', mimetype="application/xml")
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
+    port = int(os.environ.get("PORT", 5001))
     app.run(host="0.0.0.0", port=port, debug=False)
