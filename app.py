@@ -76,6 +76,9 @@ def init_base():
         id INTEGER PRIMARY KEY AUTOINCREMENT, quartier TEXT, prix_page TEXT, couleur TEXT,
         details TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente',
         date_depot TEXT, user_id INTEGER)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS menus_cnou (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, description TEXT,
+    prix TEXT, moment TEXT, date_menu TEXT, photo TEXT, date_depot TEXT)""")
     conn.commit()
     conn.close()
 
@@ -145,7 +148,7 @@ def utilisateur_connecte():
     return u
 
 def menu():
-    html = """<a href="/">🛒 Accueil</a><a href="/publier">Publier</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a>
+    html = """<a href="/">🛒 Accueil</a><a href="/publier">Publier</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a><a href="/resto-cnou">🍽️ Resto CNOU</a>
     <a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a>
     <a href="/favoris">❤️ Favoris</a><a href="/suivi">Suivi</a>"""
     u = utilisateur_connecte()
@@ -487,6 +490,61 @@ def impression():
     for i in liste:
         html += f'<div class="annonce"><h3>🖨️ {i["quartier"]} - {i["prix_page"]} FCFA / page</h3><p>{i["couleur"]}</p><p>{i["details"]}</p><a href="https://wa.me/{i["whatsapp"]}?text=Bonjour,%20je%20veux%20imprimer%20un%20document%20via%20UOB%20MARKET" target="_blank">💬 Imprimer chez lui</a></div>'
     return html
+
+@app.route("/resto-cnou", methods=["GET", "POST"])
+def resto_cnou():
+    if request.method == "POST":
+        if not session.get("admin"):
+            return redirect("/admin")
+        photo = request.files.get("photo")
+        nom_photo = ""
+        if photo and photo.filename:
+            os.makedirs("static/uploads", exist_ok=True)
+            nom_photo = photo.filename.replace(" ", "_")
+            photo.save(os.path.join("static/uploads", nom_photo))
+        conn = base()
+        conn.execute("INSERT INTO menus_cnou (titre, description, prix, moment, date_menu, photo, date_depot) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     (request.form["titre"], request.form.get("description", ""), request.form.get("prix", ""), request.form.get("moment", "Midi"), request.form.get("date_menu", ""), nom_photo, maintenant()))
+        conn.commit()
+        conn.close()
+        return redirect("/resto-cnou")
+    conn = base()
+    menus = conn.execute("SELECT * FROM menus_cnou ORDER BY date_menu DESC, id DESC").fetchall()
+    conn.close()
+    html = style + "<h1>🍽️ Resto CNOU</h1><p>Le menu du jour des Œuvres Universitaires</p>" + menu()
+    if session.get("admin"):
+        aujourd_hui = datetime.now().strftime("%Y-%m-%d")
+        html += f"""
+        <h2>👩‍🍳 Publier un plat / une annonce CNOU</h2>
+        <form method="post" enctype="multipart/form-data">
+            <p><input name="titre" placeholder="Plat, ex: Poulet braisé + riz" size="40" required></p>
+            <p><input name="description" placeholder="Détails, ex: avec banane plantain" size="40"></p>
+            <p><input name="prix" placeholder="Prix en FCFA, ex: 500" size="40"></p>
+            <p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select>
+            <input type="date" name="date_menu" value="{aujourd_hui}"></p>
+            <p>📸 Photo du plat : <input type="file" name="photo" accept="image/*"></p>
+            <p><button>Publier</button></p>
+        </form>"""
+    else:
+        html += '<p><a href="/admin">🔐 Espace CNOU : se connecter pour publier</a></p>'
+    html += "<h2>Menus et annonces</h2>"
+    if not menus:
+        html += "<p>Aucun menu publié pour le moment. Reviens bientôt !</p>"
+    for m in menus:
+        photo_html = f'<img src="/static/uploads/{m["photo"]}">' if m["photo"] else ""
+        prix_html = f'<p><b>{m["prix"]} FCFA</b></p>' if m["prix"] else ""
+        supprimer = f'<a href="/resto-cnou/supprimer/{m["id"]}">🗑 Supprimer</a>' if session.get("admin") else ""
+        html += f'<div class="annonce">{photo_html}<h3>🍽️ {m["titre"]}</h3><p>{m["moment"]} | 📅 {m["date_menu"]}</p><p>{m["description"]}</p>{prix_html}{supprimer}</div>'
+    return html
+
+@app.route("/resto-cnou/supprimer/<int:id>")
+def supprimer_menu_cnou(id):
+    if session.get("admin"):
+        conn = base()
+        conn.execute("DELETE FROM menus_cnou WHERE id=?", (id,))
+        conn.commit()
+        conn.close()
+    return redirect("/resto-cnou")
 
 @app.route("/annonce/<int:id>", methods=["GET", "POST"])
 def annonce(id):
