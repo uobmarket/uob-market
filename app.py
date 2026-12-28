@@ -35,17 +35,17 @@ def init_base():
 init_base()
 style = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>UOB MARKET</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#202124"><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}</script><style>body{background:#202124;color:white;font-family:Arial;text-align:center;margin:0;padding:25px 15px 60px}h1{font-size:38px}.logo{font-size:42px;margin:55px 0 8px}.logo-icon{background:#f9ab00;border-radius:50%;padding:10px 13px;font-size:30px}.logo b{color:#f9ab00}.slogan{color:#bdc1c6}a{background:#303134;color:#e8eaed;padding:10px 16px;margin:4px;text-decoration:none;font-size:14px;border-radius:25px;display:inline-block}.annonce{background:#303134;border-radius:20px;padding:18px;margin:15px auto;max-width:620px;text-align:left}.annonce img{max-width:100%;border-radius:12px}.pub{background:#f9ab00;color:black;border-radius:20px;padding:15px;margin:15px auto;max-width:620px}input,select{background:#303134;color:white;border:1px solid #5f6368;padding:12px 16px;border-radius:25px;margin:4px}.recherche{max-width:680px;margin:0 auto 18px;background:#303134;border-radius:30px;padding:6px;display:flex}.recherche input{flex:1;background:none;border:0;outline:none}.recherche button{background:none;border:0;font-size:20px}button{background:#303134;color:white;border:1px solid #5f6368;padding:11px 22px;border-radius:25px;cursor:pointer}.diaporama{position:relative;height:320px;max-width:900px;margin:20px auto;overflow:hidden;border-radius:20px}.diaporama img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s}.diaporama img.active{opacity:1}.diaporama-texte{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;background:rgba(0,0,0,.35);padding:15px}.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;max-width:900px;margin:20px auto}.carte{height:130px;border-radius:16px;background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:12px;color:white;font-weight:bold;font-size:17px;box-shadow:inset 0 0 0 1000px rgba(0,0,0,.35);margin:0}.entete{height:210px;max-width:900px;margin:0 auto 20px;border-radius:20px;background-size:cover;background-position:center;color:white;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1000px rgba(0,0,0,.45);padding:15px}</style></head><body>"""
 PHOTOS = {
-    "accueil1": "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80",
-    "accueil2": "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=80",
-    "accueil3": "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80",
-    "accueil4": "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80",
+    "accueil1": "https://images.pexels.com/photos/5940710/pexels-photo-5940710.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "accueil2": "https://images.pexels.com/photos/5940829/pexels-photo-5940829.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "accueil3": "https://images.pexels.com/photos/5940856/pexels-photo-5940856.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "accueil4": "https://images.pexels.com/photos/5940883/pexels-photo-5940883.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "marche.jpg": "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80",
-    "cours.jpg": "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1200&q=80",
+    "cours.jpg": "https://images.pexels.com/photos/5940910/pexels-photo-5940910.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "resto.jpg": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80",
-    "perdus.jpg": "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80",
+    "perdus.jpg": "https://images.pexels.com/photos/5940940/pexels-photo-5940940.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "covoiturage.jpg": "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&q=80",
     "logement.jpg": "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80",
-    "jobs.jpg": "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=80",
+    "jobs.jpg": "https://images.pexels.com/photos/5905905/pexels-photo-5905905.jpeg?auto=compress&cs=tinysrgb&w=1200",
 }
 def diaporama():
     liens = [PHOTOS["accueil1"],PHOTOS["accueil2"],PHOTOS["accueil3"],PHOTOS["accueil4"]]
