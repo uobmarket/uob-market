@@ -159,7 +159,7 @@ def accueil():
     conn=base(); ann=conn.execute(req,par).fetchall(); pubs=conn.execute("SELECT * FROM pubs ORDER BY id DESC").fetchall(); conn.close()
     loupe='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>'
     html=style+menu()+diaporama()
-    html+=f'<form class="recherche"><input name="q" placeholder="M\'pili Dominique" value="{q}"><button>{loupe}</button></form>'
+    html+=f'<form class="recherche"><input name="q" placeholder="recherche djoubaina" value="{q}"><button>{loupe}</button></form>'
     html+='<div class="chips"><a class="chip'+(" actif" if not cat else "")+'" href="/">🏠 Tout</a>'+"".join([f'<a class="chip{" actif" if cat==c else ""}" href="/?categorie={c}">{c}</a>' for c in CATEGORIES])+'</div>'
     for p in pubs: html+=f'<div class="pub"><h3>📢 {p["titre"]}</h3><p>{p["texte"]}</p><a href="https://wa.me/{p["whatsapp"]}">💬 Contacter</a></div>'
     html+='<h2 style="text-align:left;max-width:900px;margin:15px auto 0">Annonces à la une</h2>'
