@@ -2,8 +2,10 @@ from flask import Flask, request, redirect, session, jsonify, Response
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 from markupsafe import escape
-import sqlite3, os, random
+import os, random
 from datetime import datetime, timedelta
+import psycopg2
+from psycopg2.extras import RealDictCursor
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "cle-locale-dev")
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
@@ -15,28 +17,33 @@ PRIX_EPINGLE = 500
 def e(x): return escape(x if x is not None else "")
 CATEGORIES = ["Livres","Téléphones","Vêtements","Logement","Services","Autre"]
 POINTS_RENCONTRE = ["Devant la BU","Amphi principal","Resto U","Entrée principale UOB","Arrêt de bus UOB"]
-def base():
-    conn = sqlite3.connect("uob_market.db"); conn.row_factory = sqlite3.Row; return conn
+class Base:
+    def __init__(self):
+        self.conn = psycopg2.connect(os.environ["DATABASE_URL"], cursor_factory=RealDictCursor)
+    def execute(self, sql, params=()):
+        cur = self.conn.cursor()
+        cur.execute(sql.replace("?", "%s"), params)
+        return cur
+    def commit(self): self.conn.commit()
+    def close(self): self.conn.close()
+def base(): return Base()
 def init_base():
     conn = base()
-    conn.execute("CREATE TABLE IF NOT EXISTS utilisateurs (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT, numero_etudiant TEXT UNIQUE, whatsapp TEXT, mot_de_passe TEXT, date_inscription TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS annonces (id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, description TEXT, prix TEXT, quartier TEXT, whatsapp TEXT, photo TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, categorie TEXT DEFAULT 'Autre', type_offre TEXT DEFAULT 'Vente', echange TEXT DEFAULT '', verifie INTEGER DEFAULT 0, signalements INTEGER DEFAULT 0, vues INTEGER DEFAULT 0, user_id INTEGER, date_expiration TEXT, epingle_jusqua TEXT, demande_epingle INTEGER DEFAULT 0)")
-    for c,t in [("categorie","TEXT DEFAULT 'Autre'"),("type_offre","TEXT DEFAULT 'Vente'"),("echange","TEXT DEFAULT ''"),("verifie","INTEGER DEFAULT 0"),("signalements","INTEGER DEFAULT 0"),("vues","INTEGER DEFAULT 0"),("user_id","INTEGER"),("date_expiration","TEXT"),("epingle_jusqua","TEXT"),("demande_epingle","INTEGER DEFAULT 0")]:
-        try: conn.execute(f"ALTER TABLE annonces ADD COLUMN {c} {t}")
-        except sqlite3.OperationalError: pass
-    conn.execute("CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY AUTOINCREMENT, annonce_id INTEGER, fichier TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS demandes (id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, budget TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS perdus (id INTEGER PRIMARY KEY AUTOINCREMENT, objet TEXT, lieu TEXT, type_objet TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS trajets (id INTEGER PRIMARY KEY AUTOINCREMENT, depart TEXT, arrivee TEXT, heure TEXT, prix TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY AUTOINCREMENT, whatsapp TEXT, note INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, message TEXT, lu INTEGER DEFAULT 0, date_envoi TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS alertes (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, mot_cle TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS commentaires (id INTEGER PRIMARY KEY AUTOINCREMENT, annonce_id INTEGER, user_id INTEGER, nom TEXT, texte TEXT, date_envoi TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS pubs (id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, texte TEXT, whatsapp TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS resets (id INTEGER PRIMARY KEY AUTOINCREMENT, numero_etudiant TEXT, code TEXT, date_demande TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS cours (id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, matiere TEXT, filiere TEXT, niveau TEXT, type_doc TEXT, fichier TEXT, lien TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, telechargements INTEGER DEFAULT 0)")
-    conn.execute("CREATE TABLE IF NOT EXISTS impressions (id INTEGER PRIMARY KEY AUTOINCREMENT, quartier TEXT, prix_page TEXT, couleur TEXT, details TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS menus_cnou (id INTEGER PRIMARY KEY AUTOINCREMENT, titre TEXT, description TEXT, prix TEXT, moment TEXT, date_menu TEXT, photo TEXT, date_depot TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS utilisateurs (id SERIAL PRIMARY KEY, nom TEXT, numero_etudiant TEXT UNIQUE, whatsapp TEXT, mot_de_passe TEXT, date_inscription TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS annonces (id SERIAL PRIMARY KEY, titre TEXT, description TEXT, prix TEXT, quartier TEXT, whatsapp TEXT, photo TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, categorie TEXT DEFAULT 'Autre', type_offre TEXT DEFAULT 'Vente', echange TEXT DEFAULT '', verifie INTEGER DEFAULT 0, signalements INTEGER DEFAULT 0, vues INTEGER DEFAULT 0, user_id INTEGER, date_expiration TEXT, epingle_jusqua TEXT, demande_epingle INTEGER DEFAULT 0)")
+    conn.execute("CREATE TABLE IF NOT EXISTS photos (id SERIAL PRIMARY KEY, annonce_id INTEGER, fichier TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS demandes (id SERIAL PRIMARY KEY, titre TEXT, budget TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
+    conn.execute("CREATE TABLE IF NOT EXISTS perdus (id SERIAL PRIMARY KEY, objet TEXT, lieu TEXT, type_objet TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
+    conn.execute("CREATE TABLE IF NOT EXISTS trajets (id SERIAL PRIMARY KEY, depart TEXT, arrivee TEXT, heure TEXT, prix TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
+    conn.execute("CREATE TABLE IF NOT EXISTS notes (id SERIAL PRIMARY KEY, whatsapp TEXT, note INTEGER)")
+    conn.execute("CREATE TABLE IF NOT EXISTS notifications (id SERIAL PRIMARY KEY, user_id INTEGER, message TEXT, lu INTEGER DEFAULT 0, date_envoi TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS alertes (id SERIAL PRIMARY KEY, user_id INTEGER, mot_cle TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS commentaires (id SERIAL PRIMARY KEY, annonce_id INTEGER, user_id INTEGER, nom TEXT, texte TEXT, date_envoi TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS pubs (id SERIAL PRIMARY KEY, titre TEXT, texte TEXT, whatsapp TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS resets (id SERIAL PRIMARY KEY, numero_etudiant TEXT, code TEXT, date_demande TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS cours (id SERIAL PRIMARY KEY, titre TEXT, matiere TEXT, filiere TEXT, niveau TEXT, type_doc TEXT, fichier TEXT, lien TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, telechargements INTEGER DEFAULT 0)")
+    conn.execute("CREATE TABLE IF NOT EXISTS impressions (id SERIAL PRIMARY KEY, quartier TEXT, prix_page TEXT, couleur TEXT, details TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
+    conn.execute("CREATE TABLE IF NOT EXISTS menus_cnou (id SERIAL PRIMARY KEY, titre TEXT, description TEXT, prix TEXT, moment TEXT, date_menu TEXT, photo TEXT, date_depot TEXT)")
     conn.commit(); conn.close()
 init_base()
 style = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>UOB MARKET</title><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#141416"><link rel="apple-touch-icon" href="https://placehold.co/512x512/ff7a00/white/png?text=UOB"><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}</script><style>body{background:#141416;color:white;font-family:'Poppins',Arial,sans-serif;font-weight:500;letter-spacing:.3px;text-align:center;margin:0;padding:15px 15px 90px}h1{font-size:32px;font-weight:800}a{background:#26262a;color:#ffffff;padding:10px 16px;margin:4px;text-decoration:none;font-size:15px;font-weight:600;border-radius:25px;display:inline-block}.annonce{background:#26262a;border-radius:20px;padding:18px;margin:15px auto;max-width:620px;text-align:left}.annonce img{max-width:100%;border-radius:12px}.pub{background:#f9ab00;color:black;border-radius:20px;padding:15px;margin:15px auto;max-width:900px}input,select{background:#26262a;color:white;border:1px solid #5f6368;padding:12px 16px;border-radius:25px;margin:4px;font-family:inherit;font-size:15px}button{background:#26262a;color:white;border:1px solid #5f6368;padding:11px 22px;border-radius:25px;cursor:pointer;font-family:inherit;font-weight:700}.barre{max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}.logo{font-size:30px;font-weight:800;text-align:left;line-height:1}.logo span{color:#ff7a00}.logo small{display:block;font-size:20px;letter-spacing:3px}.burger{background:none;border:0;color:white;font-size:30px;cursor:pointer;padding:5px}.installer{background:#ff7a00;color:white;border:0;padding:12px 22px;border-radius:25px;font-weight:800;font-size:16px;margin:12px auto 0;display:block}.fond{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:98}.fond.ouvert{display:block}.tiroir{display:none;position:fixed;top:0;right:0;width:75%;max-width:320px;height:100%;background:#1e1e21;z-index:99;padding:20px;text-align:left;overflow:auto;box-shadow:-5px 0 20px rgba(0,0,0,.5)}.tiroir.ouvert{display:block}.tiroir a{display:block;background:none;border-radius:0;padding:14px 5px;font-size:17px;font-weight:700;border-bottom:1px solid #333}.recherche{max-width:900px;margin:15px auto;background:#26262a;border-radius:30px;padding:6px 6px 6px 18px;display:flex;align-items:center}.recherche input{flex:1;background:none;border:0;outline:none;color:white;font-size:16px}.recherche input::placeholder{color:rgba(255,255,255,.45)}.recherche button{background:none;border:0;padding:6px 10px;display:flex}.chips{max-width:900px;margin:0 auto;display:flex;gap:8px;overflow-x:auto;padding:5px 0;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chip{white-space:nowrap;font-weight:700}.chip.actif{background:#ff7a00;color:white}.grille{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:900px;margin:15px auto;text-align:left}.produit{background:#26262a;border-radius:16px;overflow:hidden;color:white;padding:0;margin:0}.produit img{width:100%;height:150px;object-fit:cover;display:block}.produit .sansphoto{height:150px;display:flex;align-items:center;justify-content:center;font-size:55px;background:#333}.produit .infos{padding:10px}.produit .prix{font-weight:800;font-size:17px}.produit .titre{font-size:15px;font-weight:600;margin:4px 0}.produit .lieu{color:#cfd3d8;font-size:13px}.bas{position:fixed;left:0;right:0;bottom:0;background:#1e1e21;display:flex;justify-content:space-around;padding:8px 0;z-index:97;border-top:1px solid #333}.bas a{background:none;margin:0;padding:4px;font-size:12px;text-align:center}.bas .plus{background:#ff7a00;color:white;width:48px;height:48px;border-radius:50%;font-size:30px;line-height:48px;padding:0}.entete{height:210px;max-width:900px;margin:0 auto 20px;border-radius:20px;background-size:cover;background-position:center;color:white;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1000px rgba(0,0,0,.45);padding:15px}.slogan{color:#bdc1c6}.diaporama{position:relative;height:220px;max-width:900px;margin:15px auto 0;overflow:hidden;border-radius:20px}.diaporama img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s}.diaporama img.active{opacity:1}.diaporama-texte{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;background:rgba(0,0,0,.35);padding:15px}</style></head><body>"""
@@ -73,7 +80,7 @@ def expirer_annonces():
 def est_epinglee(a): return a["epingle_jusqua"] and a["epingle_jusqua"]>datetime.now().isoformat()
 def note_vendeur(w):
     conn=base(); r=conn.execute("SELECT AVG(note) as m, COUNT(*) as t FROM notes WHERE whatsapp=?", (w,)).fetchone(); conn.close()
-    return "Pas encore noté" if r["t"]==0 else f"⭐ {r['m']:.1f}/5 ({r['t']} avis)"
+    return "Pas encore noté" if r["t"]==0 else f"⭐ {float(r['m']):.1f}/5 ({r['t']} avis)"
 def photos_annonce(a):
     conn=base(); p=conn.execute("SELECT fichier FROM photos WHERE annonce_id=?", (a["id"],)).fetchall(); conn.close()
     f=[x["fichier"] for x in p] or ([a["photo"]] if a["photo"] else [])
@@ -145,7 +152,7 @@ def supprimer_alerte(id):
 def accueil():
     expirer_annonces(); q=request.args.get("q",""); cat=request.args.get("categorie","")
     req="SELECT * FROM annonces WHERE statut='validee'"; par=[]
-    if q: req+=" AND (titre LIKE ? OR quartier LIKE ?)"; par+=[f"%{q}%",f"%{q}%"]
+    if q: req+=" AND (titre ILIKE ? OR quartier ILIKE ?)"; par+=[f"%{q}%",f"%{q}%"]
     if cat: req+=" AND categorie=?"; par.append(cat)
     req+=" ORDER BY (epingle_jusqua IS NOT NULL AND epingle_jusqua>?) DESC, id DESC"; par.append(datetime.now().isoformat())
     conn=base(); ann=conn.execute(req,par).fetchall(); pubs=conn.execute("SELECT * FROM pubs ORDER BY id DESC").fetchall(); conn.close()
@@ -179,7 +186,7 @@ def telecharger_cours(id):
     conn.close()
     if not c: return style+menu()+"<h1>Introuvable</h1>"
     if c["lien"] and c["lien"].startswith("https://"): return redirect(c["lien"])
-    return redirect(f"/static/cours/{secure_filename(c['fichier'])}")
+    return redirect(f"/static/cours/{secure_filename(c['fichier'] or '')}")
 @app.route("/impression", methods=["GET","POST"])
 def impression():
     u=utilisateur_connecte()
@@ -255,7 +262,7 @@ def publier():
     if not u: return redirect("/connexion")
     if request.method=="POST":
         exp=(datetime.now()+timedelta(days=DUREE_ANNONCE_JOURS)).isoformat(); conn=base()
-        cur=conn.execute("INSERT INTO annonces (titre,description,prix,quartier,whatsapp,photo,date_depot,categorie,type_offre,echange,user_id,date_expiration) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],"",maintenant(),request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),request.form.get("echange",""),u["id"],exp)); conn.commit(); num=cur.lastrowid; conn.close(); prem=sauver_photos(num)
+        cur=conn.execute("INSERT INTO annonces (titre,description,prix,quartier,whatsapp,photo,date_depot,categorie,type_offre,echange,user_id,date_expiration) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],"",maintenant(),request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),request.form.get("echange",""),u["id"],exp)); num=cur.fetchone()["id"]; conn.commit(); conn.close(); prem=sauver_photos(num)
         if prem: conn=base(); conn.execute("UPDATE annonces SET photo=? WHERE id=?", (prem,num)); conn.commit(); conn.close()
         return style+menu()+f"<h1>✅ Annonce reçue ! N° {num}</h1>"
     return style+menu()+"<h1>➕ Publier</h1>"+formulaire_annonce(whatsapp=u["whatsapp"])
@@ -317,7 +324,8 @@ def covoiturage():
 def suivi():
     html=style+menu()+"<h1>🔎 Suivi</h1>"+'<form method="post"><p><input name="numero" required></p><p><button>Vérifier</button></p></form>'
     if request.method=="POST":
-        conn=base(); a=conn.execute("SELECT * FROM annonces WHERE id=?", (request.form["numero"],)).fetchone(); conn.close()
+        if not request.form["numero"].isdigit(): return html+"<p>Introuvable</p>"
+        conn=base(); a=conn.execute("SELECT * FROM annonces WHERE id=?", (int(request.form["numero"]),)).fetchone(); conn.close()
         html+=f'<p>{e(a["titre"])} : {e(a["statut"])}</p>' if a else "<p>Introuvable</p>"
     return html
 @app.route("/admin", methods=["GET","POST"])
