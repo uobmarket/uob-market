@@ -12,6 +12,16 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 MOT_DE_PASSE_ADMIN = os.environ.get("ADMIN_PASSWORD", "uob2026")
+import base64, json, urllib.request, urllib.parse
+def envoyer_cloudinary(f):
+    data = base64.b64encode(f.read()).decode()
+    mime = f.mimetype or "image/jpeg"
+    corps = urllib.parse.urlencode({"file": f"data:{mime};base64,{data}", "upload_preset": "uobmarket"}).encode()
+    req = urllib.request.Request("https://api.cloudinary.com/v1_1/eollucgk/image/upload", data=corps)
+    with urllib.request.urlopen(req, timeout=30) as rep:
+        return json.loads(rep.read())["secure_url"]
+def url_photo(x):
+    return x if x and x.startswith("http") else "/static/uploads/" + (x or "")
 def e(x): return escape(x if x is not None else "")
 CATEGORIES = ["Livres","Téléphones","Vêtements","Logement","Services","Autre"]
 DEPARTEMENTS = {
@@ -55,7 +65,7 @@ class Base:
     def close(self): self.conn.close()
 def base(): return Base()
 def maintenant(): return datetime.now().strftime("%d/%m/%Y à %H:%M")
-def init_base():
+    def init_base():
     conn = base()
     for sql in [
     "CREATE TABLE IF NOT EXISTS utilisateurs (id SERIAL PRIMARY KEY, nom TEXT, numero_etudiant TEXT UNIQUE, whatsapp TEXT, mot_de_passe TEXT, date_inscription TEXT)",
@@ -122,11 +132,11 @@ def est_epinglee(a): return a["epingle_jusqua"] and a["epingle_jusqua"]>datetime
 def photos_annonce(a):
     conn=base(); p=conn.execute("SELECT fichier FROM photos WHERE annonce_id=?", (a["id"],)).fetchall(); conn.close()
     f=[x["fichier"] for x in p] or ([a["photo"]] if a["photo"] else [])
-    return "".join([f'<img src="/static/uploads/{e(x)}" width="200">' for x in f])
+    return "".join([f'<img src="{e(url_photo(x))}" width="200">' for x in f])
 def carte_annonce(a):
     conn=base(); p=conn.execute("SELECT fichier FROM photos WHERE annonce_id=?", (a["id"],)).fetchone(); conn.close()
     fichier=p["fichier"] if p else a["photo"]
-    image=f'<img src="/static/uploads/{e(fichier)}">' if fichier else '<div class="sansphoto">🛍️</div>'
+    image=f'<img src="{e(url_photo(fichier))}">' if fichier else '<div class="sansphoto">🛍️</div>'
     return f'<a class="produit" href="/annonce/{a["id"]}">{image}<div class="infos"><div class="prix">{e(a["prix"])} FCFA{" 📌" if est_epinglee(a) else ""}</div><div class="titre">{e(a["titre"])}</div><div class="lieu">📍 {e(a["quartier"] or "UOB")}</div></div></a>'
 def afficher(a,admin=False,mienne=False):
     html=f'<div class="annonce">{photos_annonce(a)}<h3>{e(a["titre"])}{" 📌" if est_epinglee(a) else ""}</h3><p>{e(a["categorie"])} | {e(a["type_offre"])} | 👁 {a["vues"]}</p><p>{e(a["description"])}</p><p><b>{e(a["prix"])} FCFA</b> - {e(a["quartier"])}</p>'
@@ -135,8 +145,7 @@ def afficher(a,admin=False,mienne=False):
         html+=f'<p>Statut : {e(a["statut"])}</p><a href="/modifier/{a["id"]}">✏️ Modifier</a><a href="/supprimer/{a["id"]}">🗑 Supprimer</a>'
         if a["statut"]=="expiree": html+=f'<a href="/republier/{a["id"]}">🔄 Republier</a>'
     else: html+=f'<a href="/annonce/{a["id"]}">Voir</a><a href="/favori/{a["id"]}">❤️</a><a href="/signaler/{a["id"]}">🚨</a>'
-    return html+"</div>"
-@app.route("/services", methods=["GET","POST"])
+    return html+"</div>"@app.route("/services", methods=["GET","POST"])
 def services():
     u=utilisateur_connecte()
     if request.method=="POST":
@@ -204,7 +213,8 @@ def campus():
         except: return style+menu()+"<h1>❌ Position GPS non captée</h1><a href='/campus'>Retour</a>"
         photo=request.files.get("photo"); nom_photo=""
         if photo and photo.filename and photo.filename.rsplit(".",1)[-1].lower() in ["jpg","jpeg","png","webp"]:
-            os.makedirs("static/uploads",exist_ok=True); nom_photo=secure_filename(photo.filename); photo.save(os.path.join("static/uploads",nom_photo))
+            try: nom_photo=envoyer_cloudinary(photo)
+            except Exception: nom_photo=""
         conn=base(); conn.execute("INSERT INTO lieux (nom,type_lieu,description,latitude,longitude,date_depot,user_id,photo) VALUES (?,?,?,?,?,?,?,?)", (request.form["nom"],request.form.get("type_lieu","Autre"),request.form.get("description",""),lat,lng,maintenant(),u["id"],nom_photo)); conn.commit(); conn.close()
         return style+menu()+"<h1>✅ Lieu reçu !</h1><a href='/campus'>Retour à la carte</a>"
     q=request.args.get("q",""); typ=request.args.get("type_lieu",""); req="SELECT * FROM lieux WHERE statut='validee'"; par=[]
@@ -216,7 +226,7 @@ def campus():
     html+='<div id="carte"></div><script>var carte=L.map("carte").setView([0.4207,9.4453],16);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(carte);'+marqueurs+'</script>'
     html+=f'<form><p><input name="q" placeholder="Chercher un amphi..." value="{e(q)}"><button>Chercher</button></p></form>'
     html+='<div class="chips"><a class="chip" href="/campus">Tout</a>'+"".join([f'<a class="chip" href="/campus?type_lieu={t}">{t}</a>' for t in TYPES_LIEU])+'</div>'
-    for l in lieux: html+=f'<div class="annonce">{"<img src=/static/uploads/"+str(e(l["photo"]))+">" if l["photo"] else ""}<h3>📍 {e(l["nom"])}</h3><p>{e(l["type_lieu"])}</p><p>{e(l["description"])}</p><a href="https://www.google.com/maps/dir/?api=1&destination={l["latitude"]},{l["longitude"]}" target="_blank">🧭 Itinéraire</a></div>'
+    for l in lieux: html+=f'<div class="annonce">{"<img src="+str(e(url_photo(l["photo"])))+">" if l["photo"] else ""}<h3>📍 {e(l["nom"])}</h3><p>{e(l["type_lieu"])}</p><p>{e(l["description"])}</p><a href="https://www.google.com/maps/dir/?api=1&destination={l["latitude"]},{l["longitude"]}" target="_blank">🧭 Itinéraire</a></div>'
     html+='<h2>➕ Ajouter un lieu</h2><form method="post" enctype="multipart/form-data"><p><input name="nom" placeholder="Nom exact" required></p><p><select name="type_lieu">'+"".join([f"<option>{t}</option>" for t in TYPES_LIEU])+'</select></p><p><input name="description" placeholder="Repère"></p><p>📸 Photo : <input type="file" name="photo" accept="image/*"></p><input type="hidden" name="latitude" id="latitude"><input type="hidden" name="longitude" id="longitude"><p><button type="button" onclick="capturer()">📍 Je suis devant ce lieu</button></p><p id="etat-gps">Position pas encore captée</p><p><button>Envoyer le lieu</button></p></form>'
     html+='''<script>function capturer(){var etat=document.getElementById('etat-gps');etat.textContent='Recherche du GPS...';navigator.geolocation.getCurrentPosition(function(pos){document.getElementById('latitude').value=pos.coords.latitude;document.getElementById('longitude').value=pos.coords.longitude;etat.textContent='✅ Position captée, précision '+Math.round(pos.coords.accuracy)+' m'},function(){etat.textContent='❌ GPS refusé, active la localisation'},{enableHighAccuracy:true,timeout:15000})}</script>'''
     return html
@@ -287,8 +297,7 @@ def alertes():
 def supprimer_alerte(id):
     u=utilisateur_connecte()
     if not u: return redirect("/connexion")
-    conn=base(); conn.execute("DELETE FROM alertes WHERE id=? AND user_id=?", (id,u["id"])); conn.commit(); conn.close(); return redirect("/alertes")
-@app.route("/")
+    conn=base(); conn.execute("DELETE FROM alertes WHERE id=? AND user_id=?", (id,u["id"])); conn.commit(); conn.close(); return redirect("/alertes")@app.route("/")
 def accueil():
     expirer_annonces(); q=request.args.get("q",""); cat=request.args.get("categorie","")
     req="SELECT * FROM annonces WHERE statut='validee'"; par=[]
@@ -374,8 +383,7 @@ def jobs():
     conn=base(); liste=conn.execute("SELECT * FROM jobs WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
     html=style+menu()+entete("💼 Petits boulots","jobs.jpg")+'<form method="post"><p><input name="titre" required></p><p><select name="type_job"><option>Petit boulot</option><option>Stage</option><option>Cours de soutien</option><option>Service</option></select><input name="remuneration"></p><p><input name="quartier"><input name="description"></p><p><input name="whatsapp" required></p><p><button>Publier</button></p></form>'
     for j in liste: html+=f'<div class="annonce"><h3>💼 {e(j["titre"])}</h3><p>{e(j["type_job"])} | 📍 {e(j["quartier"])}</p><p>{e(j["description"])}</p><p><b>{e(j["remuneration"])}</b></p><a href="https://wa.me/{e(j["whatsapp"])}">💬 Postuler</a></div>'
-    return html
-@app.route("/cours", methods=["GET","POST"])
+    return html@app.route("/cours", methods=["GET","POST"])
 def cours():
     u=utilisateur_connecte()
     if request.method=="POST":
@@ -424,7 +432,8 @@ def resto_cnou():
         if not session.get("admin"): return redirect("/admin")
         photo=request.files.get("photo"); nom=""
         if photo and photo.filename and photo.filename.rsplit(".",1)[-1].lower() in ["jpg","jpeg","png","webp"]:
-            os.makedirs("static/uploads",exist_ok=True); nom=secure_filename(photo.filename); photo.save(os.path.join("static/uploads",nom))
+            try: nom=envoyer_cloudinary(photo)
+            except Exception: nom=""
         conn=base(); conn.execute("INSERT INTO menus_cnou (titre,description,prix,moment,date_menu,photo,date_depot) VALUES (?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("description",""),request.form.get("prix",""),request.form.get("moment","Midi"),request.form.get("date_menu",""),nom,maintenant())); conn.commit(); conn.close()
         return redirect("/admin" if request.form.get("retour")=="admin" else "/resto-cnou")
     conn=base(); menus=conn.execute("SELECT * FROM menus_cnou ORDER BY date_menu DESC, id DESC").fetchall(); conn.close()
@@ -432,7 +441,7 @@ def resto_cnou():
     if session.get("admin"):
         auj=datetime.now().strftime("%Y-%m-%d")
         html+=f'<form method="post" enctype="multipart/form-data"><p><input name="titre" required></p><p><input name="description"></p><p><input name="prix"></p><p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select><input type="date" name="date_menu" value="{auj}"></p><p><input type="file" name="photo" accept="image/*"></p><p><button>Publier</button></p></form>'
-    for m in menus: html+=f'<div class="annonce">{"<img src=/static/uploads/"+str(e(m["photo"]))+">" if m["photo"] else ""}<h3>🍽️ {e(m["titre"])}</h3><p>{e(m["moment"])} | {e(m["date_menu"])}</p><p>{e(m["description"])}</p><p><b>{e(m["prix"])} FCFA</b></p></div>'
+    for m in menus: html+=f'<div class="annonce">{"<img src="+str(e(url_photo(m["photo"])))+">" if m["photo"] else ""}<h3>🍽️ {e(m["titre"])}</h3><p>{e(m["moment"])} | {e(m["date_menu"])}</p><p>{e(m["description"])}</p><p><b>{e(m["prix"])} FCFA</b></p></div>'
     return html
 @app.route("/resto-cnou/supprimer/<int:id>")
 def supprimer_menu_cnou(id):
@@ -469,10 +478,12 @@ def formulaire_annonce(a=None,whatsapp=""):
 def sauver_photos(aid):
     fichiers=[f for f in request.files.getlist("photos") if f and f.filename and f.filename.rsplit(".",1)[-1].lower() in ["jpg","jpeg","png","webp"]]
     if not fichiers: return ""
-    os.makedirs("static/uploads",exist_ok=True); conn=base(); conn.execute("DELETE FROM photos WHERE annonce_id=?", (aid,))
+    conn=base(); conn.execute("DELETE FROM photos WHERE annonce_id=?", (aid,)); liens=[]
     for f in fichiers:
-        nom=secure_filename(f.filename); f.save(os.path.join("static/uploads",nom)); conn.execute("INSERT INTO photos (annonce_id,fichier) VALUES (?,?)", (aid,nom))
-    conn.commit(); conn.close(); return secure_filename(fichiers[0].filename)
+        try: lien=envoyer_cloudinary(f)
+        except Exception: continue
+        liens.append(lien); conn.execute("INSERT INTO photos (annonce_id,fichier) VALUES (?,?)", (aid,lien))
+    conn.commit(); conn.close(); return liens[0] if liens else ""
 @app.route("/publier", methods=["GET","POST"])
 def publier():
     u=utilisateur_connecte()
@@ -496,7 +507,9 @@ def modifier(id):
     conn=base(); a=conn.execute("SELECT * FROM annonces WHERE id=? AND user_id=?", (id,u["id"])).fetchone()
     if not a: conn.close(); return style+menu()+"<h1>⛔</h1>"
     if request.method=="POST":
-        conn.execute("UPDATE annonces SET titre=?,description=?,prix=?,quartier=?,whatsapp=?,categorie=?,type_offre=?,statut='en_attente' WHERE id=?", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),id)); conn.commit(); conn.close(); return style+menu()+"<h1>✏️ Modifiée</h1>"
+        conn.execute("UPDATE annonces SET titre=?,description=?,prix=?,quartier=?,whatsapp=?,categorie=?,type_offre=?,statut='en_attente' WHERE id=?", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),id)); conn.commit(); conn.close(); prem=sauver_photos(id)
+        if prem: conn=base(); conn.execute("UPDATE annonces SET photo=? WHERE id=?", (prem,id)); conn.commit(); conn.close()
+        return style+menu()+"<h1>✏️ Modifiée</h1>"
     conn.close(); return style+menu()+"<h1>✏️ Modifier</h1>"+formulaire_annonce(a)
 @app.route("/supprimer/<int:id>")
 def supprimer_mienne(id):
@@ -507,8 +520,7 @@ def supprimer_mienne(id):
 def republier(id):
     u=utilisateur_connecte()
     if not u: return redirect("/connexion")
-    conn=base(); conn.execute("UPDATE annonces SET statut='en_attente' WHERE id=? AND user_id=?", (id,u["id"])); conn.commit(); conn.close(); return redirect("/mes-annonces")
-@app.route("/je-cherche", methods=["GET","POST"])
+    conn=base(); conn.execute("UPDATE annonces SET statut='en_attente' WHERE id=? AND user_id=?", (id,u["id"])); conn.commit(); conn.close(); return redirect("/mes-annonces")@app.route("/je-cherche", methods=["GET","POST"])
 def je_cherche():
     u=utilisateur_connecte()
     if request.method=="POST":
