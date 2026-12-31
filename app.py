@@ -17,6 +17,34 @@ PRIX_EPINGLE = 500
 def e(x): return escape(x if x is not None else "")
 CATEGORIES = ["Livres","Téléphones","Vêtements","Logement","Services","Autre"]
 POINTS_RENCONTRE = ["Devant la BU","Amphi principal","Resto U","Entrée principale UOB","Arrêt de bus UOB"]
+DEPARTEMENTS = {
+"FLSH - Lettres et Sciences Humaines": {
+"Anthropologie": ["Anthropologie culturelle","Anthropologie sociale","Ethnographie","Anthropologie de la parenté","Anthropologie religieuse","Méthodologie de terrain"],
+"Géographie": ["Géographie physique","Géographie humaine","Géographie urbaine","Géographie rurale","Géographie économique","Cartographie et SIG","Climatologie","Géomorphologie","Hydrologie","Aménagement du territoire","Géographie de la population","Transports et mobilités","Environnement et développement durable","Statistiques en géographie","Méthodologie de la recherche"],
+"Histoire": ["Histoire du Gabon","Histoire de l'Afrique","Histoire contemporaine","Histoire ancienne","Histoire médiévale","Histoire des relations internationales","Méthodologie historique"],
+"Littératures africaines": ["Littérature gabonaise","Roman africain","Poésie africaine","Théâtre africain","Littérature orale","Critique littéraire"],
+"Lettres modernes": ["Littérature française","Grammaire","Linguistique","Stylistique","Littérature comparée","Expression écrite"],
+"Philosophie": ["Philosophie antique","Philosophie moderne","Philosophie africaine","Éthique","Logique","Philosophie politique","Épistémologie"],
+"Psychologie": ["Psychologie générale","Psychologie sociale","Psychologie du développement","Psychopathologie","Psychologie cognitive","Méthodologie et statistiques"],
+"Sciences du langage": ["Linguistique générale","Phonétique et phonologie","Syntaxe","Sémantique","Sociolinguistique","Langues gabonaises"],
+"Sciences de l'Information et de la Communication": ["Théories de la communication","Journalisme","Communication des organisations","Médias et société","Communication digitale","Relations publiques"],
+"Sociologie": ["Sociologie générale","Sociologie urbaine","Sociologie de la famille","Sociologie du travail","Méthodes d'enquête","Statistiques sociales"],
+"Études anglophones": ["Grammaire anglaise","Littérature anglaise","Littérature américaine","Civilisation britannique","Civilisation américaine","Traduction"],
+"Études germaniques": ["Grammaire allemande","Littérature allemande","Civilisation allemande","Traduction","Expression orale"],
+"Études hispaniques": ["Grammaire espagnole","Littérature espagnole","Civilisation espagnole","Civilisation latino-américaine","Traduction"]},
+"FDSE - Droit et Sciences Économiques": {
+"Droit": ["Droit constitutionnel","Droit administratif","Droit civil","Droit pénal","Droit des obligations","Droit commercial","Droit du travail","Droit international public","Finances publiques","Procédure civile"],
+"Sciences économiques": ["Microéconomie","Macroéconomie","Économie du développement","Économétrie","Statistiques","Monnaie et banque","Finances publiques","Économie internationale"],
+"Gestion": ["Comptabilité générale","Marketing","Management","Gestion des ressources humaines","Finance d'entreprise","Entrepreneuriat","Droit des affaires"],
+"Science politique": ["Science politique générale","Relations internationales","Politiques publiques","Sociologie politique","Histoire des idées politiques","Institutions politiques gabonaises"]},
+"FS - Sciences": {
+"Mathématiques": ["Analyse","Algèbre","Probabilités","Statistiques","Géométrie","Équations différentielles"],
+"Physique": ["Mécanique","Électricité","Optique","Thermodynamique","Physique moderne","Électronique"],
+"Chimie": ["Chimie générale","Chimie organique","Chimie minérale","Chimie analytique","Biochimie"],
+"Biologie": ["Biologie cellulaire","Génétique","Physiologie","Écologie","Microbiologie","Botanique","Zoologie"],
+"Informatique": ["Algorithmique","Programmation Python","Bases de données","Réseaux","Systèmes d'exploitation","Développement web"],
+"Géologie": ["Géologie générale","Minéralogie","Pétrologie","Géologie structurale","Hydrogéologie","Géophysique"]}}
+TYPES_DOC = ["Cours","TP","TD","Exercice corrigé","Ancien sujet","Résumé"]
 class Base:
     def __init__(self):
         self.conn = psycopg2.connect(os.environ["DATABASE_URL"], cursor_factory=RealDictCursor)
@@ -43,6 +71,8 @@ def init_base():
     conn.execute("CREATE TABLE IF NOT EXISTS pubs (id SERIAL PRIMARY KEY, titre TEXT, texte TEXT, whatsapp TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS resets (id SERIAL PRIMARY KEY, numero_etudiant TEXT, code TEXT, date_demande TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS cours (id SERIAL PRIMARY KEY, titre TEXT, matiere TEXT, filiere TEXT, niveau TEXT, type_doc TEXT, fichier TEXT, lien TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, telechargements INTEGER DEFAULT 0)")
+    conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS faculte TEXT DEFAULT ''")
+    conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS departement TEXT DEFAULT ''")
     conn.execute("CREATE TABLE IF NOT EXISTS impressions (id SERIAL PRIMARY KEY, quartier TEXT, prix_page TEXT, couleur TEXT, details TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
     conn.execute("CREATE TABLE IF NOT EXISTS menus_cnou (id SERIAL PRIMARY KEY, titre TEXT, description TEXT, prix TEXT, moment TEXT, date_menu TEXT, photo TEXT, date_depot TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS infos (id SERIAL PRIMARY KEY, titre TEXT, categorie TEXT, texte TEXT, date_limite TEXT, lien TEXT, date_depot TEXT)")
@@ -69,14 +99,14 @@ def utilisateur_connecte():
     if not session.get("user_id"): return None
     conn=base(); u=conn.execute("SELECT * FROM utilisateurs WHERE id=?", (session["user_id"],)).fetchone(); conn.close(); return u
 def menu():
-    u=utilisateur_connecte(); liens='<a href="/">🏠 Accueil</a><a href="/infos">📢 Infos officielles</a><a href="/logement">🏠 Logement / Chez Nous</a><a href="/jobs">💼 Petits boulots</a><a href="/publier">➕ Publier une annonce</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a><a href="/resto-cnou">🍽️ Resto CNOU</a><a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a><a href="/favoris">❤️ Favoris</a><a href="/suivi">🔎 Suivi</a>'
+    u=utilisateur_connecte(); liens='<a href="/">🏠 Accueil</a><a href="/infos">📢 Infos officielles</a><a href="/departements">🎓 Départements</a><a href="/logement">🏠 Logement / Chez Nous</a><a href="/jobs">💼 Petits boulots</a><a href="/publier">➕ Publier une annonce</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a><a href="/resto-cnou">🍽️ Resto CNOU</a><a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a><a href="/favoris">❤️ Favoris</a><a href="/suivi">🔎 Suivi</a>'
     if u:
         conn=base(); nb=conn.execute("SELECT COUNT(*) as n FROM notifications WHERE user_id=? AND lu=0", (u["id"],)).fetchone()["n"]; conn.close()
         liens+=f'<a href="/mes-annonces">📦 Mes annonces</a><a href="/alertes">🔔 Alertes</a><a href="/notifications">📩 Notifications ({nb})</a><a href="/deconnexion">🚪 Déconnexion ({e(u["nom"])})</a>'
     else: liens+='<a href="/inscription">📝 Inscription</a><a href="/connexion">🔑 Connexion</a>'
     liens+='<a href="/a-propos">ℹ️ À propos</a><a href="/regles">📜 Règles</a><a href="/contact">💬 Contact</a>'
     profil="/mes-annonces" if u else "/connexion"
-    return f'''<div class="barre"><div class="logo"><span>UOB</span><small>MARKET</small></div><button class="burger" onclick="ouvreMenu()">☰</button></div><button class="installer" id="btnInstaller" onclick="installerApp()">📱 Installer l'application</button><script>let invite=null;window.addEventListener('beforeinstallprompt',function(e){{e.preventDefault();invite=e}});function installerApp(){{if(invite){{invite.prompt()}}else{{alert("Pour installer : appuie sur les 3 points en haut de Chrome, puis sur Installer l'application.")}}}}if(window.matchMedia('(display-mode: standalone)').matches){{document.getElementById('btnInstaller').style.display='none'}}</script><div class="fond" id="fond" onclick="fermeMenu()"></div><div class="tiroir" id="tiroir"><button class="burger" onclick="fermeMenu()">✕</button>{liens}</div><script>function ouvreMenu(){{document.getElementById('tiroir').classList.add('ouvert');document.getElementById('fond').classList.add('ouvert')}}function fermeMenu(){{document.getElementById('tiroir').classList.remove('ouvert');document.getElementById('fond').classList.remove('ouvert')}}</script><div class="bas"><a href="/">🏠<br>Accueil</a><a href="/infos">📢<br>Infos</a><a class="plus" href="/publier">+</a><a href="/logement">🏠<br>Logement</a><a href="{profil}">👤<br>Profil</a></div>'''
+    return f'''<div class="barre"><div class="logo"><span>UOB</span><small>MARKET</small></div><button class="burger" onclick="ouvreMenu()">☰</button></div><button class="installer" id="btnInstaller" onclick="installerApp()">📱 Installer l'application</button><script>let invite=null;window.addEventListener('beforeinstallprompt',function(e){{e.preventDefault();invite=e}});function installerApp(){{if(invite){{invite.prompt()}}else{{alert("Pour installer : appuie sur les 3 points en haut de Chrome, puis sur Installer l'application.")}}}}if(window.matchMedia('(display-mode: standalone)').matches){{document.getElementById('btnInstaller').style.display='none'}}</script><div class="fond" id="fond" onclick="fermeMenu()"></div><div class="tiroir" id="tiroir"><button class="burger" onclick="fermeMenu()">✕</button>{liens}</div><script>function ouvreMenu(){{document.getElementById('tiroir').classList.add('ouvert');document.getElementById('fond').classList.add('ouvert')}}function fermeMenu(){{document.getElementById('tiroir').classList.remove('ouvert');document.getElementById('fond').classList.remove('ouvert')}}</script><div class="bas"><a href="/">🏠<br>Accueil</a><a href="/departements">🎓<br>Départ.</a><a class="plus" href="/publier">+</a><a href="/cours">📚<br>Cours</a><a href="{profil}">👤<br>Profil</a></div>'''
 def notifier(user_id,message):
     if not user_id: return
     conn=base(); conn.execute("INSERT INTO notifications (user_id,message,date_envoi) VALUES (?,?,?)", (user_id,message,maintenant())); conn.commit(); conn.close()
@@ -164,7 +194,7 @@ def accueil():
     loupe='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#65676b" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>'
     html=style+menu()+diaporama()
     html+=f'<form class="recherche"><input name="q" placeholder="Rechercher sur UOB Market" value="{e(q)}"><button>{loupe}</button></form>'
-    html+='<div class="chips"><a class="chip" href="/infos">📢 Infos</a><a class="chip" href="/logement">🏠 Logement</a><a class="chip" href="/jobs">💼 Jobs</a><a class="chip" href="/cours">📚 Cours</a><a class="chip" href="/resto-cnou">🍽️ Resto U</a></div>'
+    html+='<div class="chips"><a class="chip" href="/infos">📢 Infos</a><a class="chip" href="/departements">🎓 Départements</a><a class="chip" href="/logement">🏠 Logement</a><a class="chip" href="/jobs">💼 Jobs</a><a class="chip" href="/cours">📚 Cours</a><a class="chip" href="/resto-cnou">🍽️ Resto U</a></div>'
     html+='<div class="chips"><a class="chip'+(" actif" if not cat else "")+'" href="/">Tout</a>'+"".join([f'<a class="chip{" actif" if cat==c else ""}" href="/?categorie={c}">{c}</a>' for c in CATEGORIES])+'</div>'
     for i in infos_liste: html+=f'<div class="pub"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}{" | ⏰ avant le "+e(i["date_limite"]) if i["date_limite"] else ""}</p><a href="/infos">Voir le détail</a></div>'
     for p in pubs: html+=f'<div class="pub"><h3>📢 {e(p["titre"])}</h3><p>{e(p["texte"])}</p><a href="https://wa.me/{e(p["whatsapp"])}">💬 Contacter</a></div>'
@@ -195,6 +225,22 @@ def infos():
 def supprimer_info(id):
     if session.get("admin"): conn=base(); conn.execute("DELETE FROM infos WHERE id=?", (id,)); conn.commit(); conn.close()
     return redirect("/infos")
+@app.route("/departements")
+def departements():
+    html=style+menu()+"<h1>🎓 Départements de l'UOB</h1><p class='slogan'>Choisis ta faculté, ton département, ta matière : cours, TP et exercices corrigés.</p>"
+    for faculte,deps in DEPARTEMENTS.items():
+        html+=f'<div class="annonce"><h3>🏛️ {e(faculte)}</h3>'+"".join([f'<a href="/departement/{e(dep)}">{e(dep)}</a>' for dep in deps])+"</div>"
+    return html
+@app.route("/departement/<nom>")
+def departement(nom):
+    faculte_trouvee=""; matieres=[]
+    for faculte,deps in DEPARTEMENTS.items():
+        if nom in deps: faculte_trouvee=faculte; matieres=deps[nom]
+    if not matieres: return style+menu()+"<h1>Département introuvable</h1><a href='/departements'>Voir tous les départements</a>"
+    html=style+menu()+f"<h1>🎓 {e(nom)}</h1><p class='slogan'>{e(faculte_trouvee)}</p>"
+    for m in matieres:
+        html+=f'<div class="annonce"><h3>📖 {e(m)}</h3>'+"".join([f'<a href="/cours?departement={e(nom)}&matiere={e(m)}&type_doc={e(t)}">{e(t)}</a>' for t in TYPES_DOC])+"</div>"
+    return html
 @app.route("/logement", methods=["GET","POST"])
 def logement():
     u=utilisateur_connecte()
@@ -231,10 +277,22 @@ def cours():
         if f and f.filename:
             if f.filename.rsplit(".",1)[-1].lower() not in ["pdf","doc","docx","ppt","pptx"]: return style+menu()+"<h1>❌ Seulement PDF, DOC ou PPT</h1>"
             os.makedirs("static/cours",exist_ok=True); nom=secure_filename(f.filename); f.save(os.path.join("static/cours",nom))
-        conn=base(); conn.execute("INSERT INTO cours (titre,matiere,filiere,niveau,type_doc,fichier,lien,date_depot,user_id) VALUES (?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("matiere",""),request.form.get("filiere",""),request.form.get("niveau",""),request.form.get("type_doc","Cours"),nom,request.form.get("lien",""),maintenant(),u["id"])); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Cours reçu !</h1>"
-    conn=base(); liste=conn.execute("SELECT * FROM cours WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
-    html=style+menu()+entete("📚 Cours","cours.jpg")+'<form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Titre" required></p><p><input name="matiere" placeholder="Matière"></p><p><input name="filiere" placeholder="Filière"></p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc"><option>Cours</option><option>TD corrigé</option><option>Ancien sujet</option><option>Résumé</option></select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
-    for c in liste: html+=f'<div class="annonce"><h3>📚 {e(c["titre"])}</h3><p>{e(c["matiere"])} | {e(c["filiere"])} | {e(c["niveau"])}</p><a href="/cours/telecharger/{c["id"]}">⬇️ Télécharger</a></div>'
+        conn=base(); conn.execute("INSERT INTO cours (titre,matiere,filiere,niveau,type_doc,fichier,lien,date_depot,user_id,faculte,departement) VALUES (?,?,?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("matiere",""),request.form.get("departement",""),request.form.get("niveau",""),request.form.get("type_doc","Cours"),nom,request.form.get("lien",""),maintenant(),u["id"],request.form.get("faculte",""),request.form.get("departement",""))); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Cours reçu ! En attente de validation.</h1>"
+    dep=request.args.get("departement",""); mat=request.args.get("matiere",""); typ=request.args.get("type_doc","")
+    req="SELECT * FROM cours WHERE statut='validee'"; par=[]
+    if dep: req+=" AND departement=?"; par.append(dep)
+    if mat: req+=" AND matiere=?"; par.append(mat)
+    if typ: req+=" AND type_doc=?"; par.append(typ)
+    conn=base(); liste=conn.execute(req+" ORDER BY id DESC", par).fetchall(); conn.close()
+    options_fac="".join([f"<option>{e(f)}</option>" for f in DEPARTEMENTS])
+    options_dep="".join([f'<optgroup label="{e(f)}">'+"".join([f"<option>{e(d)}</option>" for d in deps])+"</optgroup>" for f,deps in DEPARTEMENTS.items()])
+    toutes_matieres=sorted({m for deps in DEPARTEMENTS.values() for ms in deps.values() for m in ms})
+    datalist='<datalist id="matieres">'+"".join([f'<option value="{e(m)}">' for m in toutes_matieres])+"</datalist>"
+    html=style+menu()+entete("📚 Cours","cours.jpg")
+    if dep or mat or typ: html+=f"<h2>{e(dep)} {('› '+e(mat)) if mat else ''} {('› '+e(typ)) if typ else ''}</h2><a href='/departements'>🎓 Tous les départements</a>"
+    html+=f'<h2>Partager un document</h2><form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Titre du document" required></p><p><select name="faculte">{options_fac}</select></p><p><select name="departement">{options_dep}</select></p><p><input name="matiere" list="matieres" placeholder="Matière, ex : Géographie urbaine" value="{e(mat)}">{datalist}</p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc">'+"".join([f"<option>{t}</option>" for t in TYPES_DOC])+'</select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
+    if not liste: html+="<p>Aucun document ici pour le moment. Sois le premier à partager !</p>"
+    for c in liste: html+=f'<div class="annonce"><h3>📚 {e(c["titre"])}</h3><p>{e(c["faculte"])} | {e(c["departement"])} | {e(c["matiere"])}</p><p>{e(c["type_doc"])} | {e(c["niveau"])} | ⬇️ {c["telechargements"]}</p><a href="/cours/telecharger/{c["id"]}">⬇️ Télécharger</a></div>'
     return html
 @app.route("/cours/telecharger/<int:id>")
 def telecharger_cours(id):
@@ -440,12 +498,12 @@ def deconnexion_admin(): session.pop("admin",None); return redirect("/")
 @app.route("/regles")
 def regles(): return style+menu()+"<h1>📜 Règles</h1><div class='annonce'><p>Réservé aux étudiants. Interdit : armes, drogues, faux documents, produits volés. Ne paie jamais à l'avance, retrouve-toi dans un lieu public du campus. Pour un logement, visite toujours avant de payer.</p></div>"
 @app.route("/a-propos")
-def a_propos(): return style+menu()+"<h1>À propos</h1><p>UOB MARKET, le marché des étudiants de l'UOB : annonces, infos officielles, logement, cours, petits boulots, resto U, covoiturage.</p><p>Initiative étudiante indépendante, non affiliée à l'UOB ni au CNOU.</p>"
+def a_propos(): return style+menu()+"<h1>À propos</h1><p>UOB MARKET, le marché des étudiants de l'UOB : annonces, infos officielles, départements et cours, logement, petits boulots, resto U, covoiturage.</p><p>Initiative étudiante indépendante, non affiliée à l'UOB ni au CNOU.</p>"
 @app.route("/contact")
 def contact(): return style+menu()+'<h1>Contact</h1><a href="https://wa.me/24162864028">💬 WhatsApp admin</a>'
 @app.route("/robots.txt")
 def robots(): return Response("User-agent: *\nAllow: /", mimetype="text/plain")
 @app.route("/sitemap.xml")
-def sitemap(): return Response('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://uob-market-1.onrender.com/</loc></url><url><loc>https://uob-market-1.onrender.com/infos</loc></url><url><loc>https://uob-market-1.onrender.com/logement</loc></url><url><loc>https://uob-market-1.onrender.com/jobs</loc></url><url><loc>https://uob-market-1.onrender.com/cours</loc></url></urlset>', mimetype="application/xml")
+def sitemap(): return Response('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://uob-market-1.onrender.com/</loc></url><url><loc>https://uob-market-1.onrender.com/infos</loc></url><url><loc>https://uob-market-1.onrender.com/departements</loc></url><url><loc>https://uob-market-1.onrender.com/logement</loc></url><url><loc>https://uob-market-1.onrender.com/jobs</loc></url><url><loc>https://uob-market-1.onrender.com/cours</loc></url></urlset>', mimetype="application/xml")
 if __name__=="__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT",5001)), debug=False)
