@@ -88,6 +88,7 @@ def init_base():
     conn.execute("CREATE TABLE IF NOT EXISTS logements (id SERIAL PRIMARY KEY, titre TEXT, type_logement TEXT, prix INTEGER, quartier TEXT, description TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
     conn.execute("CREATE TABLE IF NOT EXISTS jobs (id SERIAL PRIMARY KEY, titre TEXT, type_job TEXT, description TEXT, remuneration TEXT, quartier TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
     conn.execute("CREATE TABLE IF NOT EXISTS lieux (id SERIAL PRIMARY KEY, nom TEXT, type_lieu TEXT, description TEXT, latitude DOUBLE PRECISION, longitude DOUBLE PRECISION, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
+    conn.execute("ALTER TABLE lieux ADD COLUMN IF NOT EXISTS photo TEXT DEFAULT ''")
     conn.execute("CREATE TABLE IF NOT EXISTS urgences (id SERIAL PRIMARY KEY, nom TEXT, numero TEXT, description TEXT)")
     if not conn.execute("SELECT id FROM urgences").fetchone():
         for nom,numero,desc in [("Police secours","177","À vérifier localement"),("Pompiers","18","À vérifier localement"),("SAMU / Ambulance","1300","À vérifier localement")]:
@@ -154,23 +155,26 @@ def campus():
         if not u: return redirect("/connexion")
         try: lat=float(request.form["latitude"]); lng=float(request.form["longitude"])
         except: return style+menu()+"<h1>❌ Position GPS non captée</h1><p>Active la localisation, mets-toi devant le lieu, puis appuie sur le bouton GPS avant d'envoyer.</p><a href='/campus'>Retour</a>"
-        conn=base(); conn.execute("INSERT INTO lieux (nom,type_lieu,description,latitude,longitude,date_depot,user_id) VALUES (?,?,?,?,?,?,?)", (request.form["nom"],request.form.get("type_lieu","Autre"),request.form.get("description",""),lat,lng,maintenant(),u["id"])); conn.commit(); conn.close()
-        return style+menu()+"<h1>✅ Lieu reçu !</h1><p>Merci, la position sera vérifiée avant d'apparaître sur la carte.</p><a href='/campus'>Retour à la carte</a>"
+        photo=request.files.get("photo"); nom_photo=""
+        if photo and photo.filename and photo.filename.rsplit(".",1)[-1].lower() in ["jpg","jpeg","png","webp"]:
+            os.makedirs("static/uploads",exist_ok=True); nom_photo=secure_filename(photo.filename); photo.save(os.path.join("static/uploads",nom_photo))
+        conn=base(); conn.execute("INSERT INTO lieux (nom,type_lieu,description,latitude,longitude,date_depot,user_id,photo) VALUES (?,?,?,?,?,?,?,?)", (request.form["nom"],request.form.get("type_lieu","Autre"),request.form.get("description",""),lat,lng,maintenant(),u["id"],nom_photo)); conn.commit(); conn.close()
+        return style+menu()+"<h1>✅ Lieu reçu !</h1><p>Merci, la position et la photo seront vérifiées avant d'apparaître sur la carte.</p><a href='/campus'>Retour à la carte</a>"
     q=request.args.get("q",""); typ=request.args.get("type_lieu","")
     req="SELECT * FROM lieux WHERE statut='validee'"; par=[]
     if q: req+=" AND nom ILIKE ?"; par.append("%"+q+"%")
     if typ: req+=" AND type_lieu=?"; par.append(typ)
     conn=base(); lieux=conn.execute(req+" ORDER BY type_lieu, nom", par).fetchall(); conn.close()
     marqueurs="".join([f"L.marker([{l['latitude']},{l['longitude']}]).addTo(carte).bindPopup({jsonify(str(e(l['nom']))).get_data(as_text=True)});" for l in lieux])
-    html=style+menu()+"<h1>🗺️ Campus UOB</h1><p class='slogan'>Amphis, bâtiments et services, localisés par les étudiants.</p>"
+    html=style+menu()+"<h1>🗺️ Campus UOB</h1><p class='slogan'>Amphis, bâtiments et services, localisés et photographiés par les étudiants.</p>"
     html+='<div id="carte"></div><script>var carte=L.map("carte").setView([0.4207,9.4453],16);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(carte);'+marqueurs+'</script>'
     html+=f'<form><p><input name="q" placeholder="Chercher un amphi, un bâtiment..." value="{e(q)}"><button>Chercher</button></p></form>'
     html+='<div class="chips"><a class="chip" href="/campus">Tout</a>'+"".join([f'<a class="chip" href="/campus?type_lieu={t}">{t}</a>' for t in TYPES_LIEU])+'</div>'
     if not lieux: html+="<p>Aucun lieu validé pour le moment. Sois le premier à en localiser un, devant l'entrée du lieu.</p>"
     for l in lieux:
-        html+=f'<div class="annonce"><h3>📍 {e(l["nom"])}</h3><p>{e(l["type_lieu"])}</p><p>{e(l["description"])}</p><a href="https://www.google.com/maps/dir/?api=1&destination={l["latitude"]},{l["longitude"]}" target="_blank">🧭 Itinéraire</a></div>'
-    html+='<h2>➕ Ajouter un lieu</h2><p class="slogan">Mets-toi devant l\'entrée du lieu, active le GPS, appuie sur le bouton de capture, puis envoie.</p>'
-    html+='<form method="post"><p><input name="nom" placeholder="Nom exact, ex : Amphi..." required></p><p><select name="type_lieu">'+"".join([f"<option>{t}</option>" for t in TYPES_LIEU])+'</select></p><p><input name="description" placeholder="Repère, ex : en face de la BU"></p><input type="hidden" name="latitude" id="latitude"><input type="hidden" name="longitude" id="longitude"><p><button type="button" onclick="capturer()">📍 Je suis devant ce lieu</button></p><p id="etat-gps">Position pas encore captée</p><p><button>Envoyer le lieu</button></p></form>'
+        html+=f'<div class="annonce">{"<img src=/static/uploads/"+str(e(l["photo"]))+">" if l["photo"] else ""}<h3>📍 {e(l["nom"])}</h3><p>{e(l["type_lieu"])}</p><p>{e(l["description"])}</p><a href="https://www.google.com/maps/dir/?api=1&destination={l["latitude"]},{l["longitude"]}" target="_blank">🧭 Itinéraire</a></div>'
+    html+='<h2>➕ Ajouter un lieu</h2><p class="slogan">Mets-toi devant l\'entrée du lieu, active le GPS, appuie sur le bouton de capture, prends une photo de l\'entrée, puis envoie.</p>'
+    html+='<form method="post" enctype="multipart/form-data"><p><input name="nom" placeholder="Nom exact, ex : Amphi..." required></p><p><select name="type_lieu">'+"".join([f"<option>{t}</option>" for t in TYPES_LIEU])+'</select></p><p><input name="description" placeholder="Repère, ex : en face de la BU"></p><p>📸 Photo de l\'entrée : <input type="file" name="photo" accept="image/*"></p><input type="hidden" name="latitude" id="latitude"><input type="hidden" name="longitude" id="longitude"><p><button type="button" onclick="capturer()">📍 Je suis devant ce lieu</button></p><p id="etat-gps">Position pas encore captée</p><p><button>Envoyer le lieu</button></p></form>'
     html+='''<script>function capturer(){var etat=document.getElementById('etat-gps');etat.textContent='Recherche du GPS...';if(!navigator.geolocation){etat.textContent='GPS non disponible sur ce téléphone';return}navigator.geolocation.getCurrentPosition(function(pos){document.getElementById('latitude').value=pos.coords.latitude;document.getElementById('longitude').value=pos.coords.longitude;etat.textContent='✅ Position captée, précision environ '+Math.round(pos.coords.accuracy)+' m. Tu peux envoyer.'},function(){etat.textContent='❌ GPS refusé ou introuvable. Active la localisation et réessaie dehors.'},{enableHighAccuracy:true,timeout:15000})}</script>'''
     return html
 @app.route("/urgence", methods=["GET","POST"])
@@ -255,7 +259,7 @@ def accueil():
     html+=f'<form class="recherche"><input name="q" placeholder="Rechercher sur UOB Market" value="{e(q)}"><button>{loupe}</button></form>'
     html+='<div class="chips"><a class="chip" href="/infos">📢 Infos</a><a class="chip" href="/departements">🎓 Départements</a><a class="chip" href="/campus">🗺️ Campus</a><a class="chip" href="/urgence">🚨 Urgence</a><a class="chip" href="/logement">🏠 Logement</a><a class="chip" href="/jobs">💼 Jobs</a><a class="chip" href="/cours">📚 Cours</a><a class="chip" href="/resto-cnou">🍽️ Resto U</a></div>'
     html+='<div class="chips"><a class="chip'+(" actif" if not cat else "")+'" href="/">Tout</a>'+"".join([f'<a class="chip{" actif" if cat==c else ""}" href="/?categorie={c}">{c}</a>' for c in CATEGORIES])+'</div>'
-    for i in infos_liste: html+=f'<div class="pub"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}{" | ⏰ avant le "+e(i["date_limite"]) if i["date_limite"] else ""}</p><a href="/infos">Voir le détail</a></div>'
+    for i in infos_liste: html+=f'<div class="pub"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}{" | ⏰ avant le "+str(e(i["date_limite"])) if i["date_limite"] else ""}</p><a href="/infos">Voir le détail</a></div>'
     for p in pubs: html+=f'<div class="pub"><h3>📢 {e(p["titre"])}</h3><p>{e(p["texte"])}</p><a href="https://wa.me/{e(p["whatsapp"])}">💬 Contacter</a></div>'
     html+='<h2 style="text-align:left;max-width:900px;margin:12px auto 0">Annonces à la une</h2>'
     html+='<div class="grille">'+"".join([carte_annonce(a) for a in ann])+'</div>' if ann else "<p>Aucune annonce pour le moment.</p>"
@@ -275,7 +279,7 @@ def infos():
     if session.get("admin"):
         html+='<h2>Publier une info</h2><form method="post"><p><input name="titre" placeholder="Titre" required></p><p><select name="categorie"><option>Bourse</option><option>Logement</option><option>Inscriptions</option><option>Examens</option><option>Resto U</option><option>Autre</option></select><input type="date" name="date_limite"></p><p><input name="texte" placeholder="Détails, pièces à fournir..." size="40"></p><p><input name="lien" placeholder="Lien officiel https://"></p><p><button>Publier et prévenir les étudiants</button></p></form>'
     for i in liste:
-        html+=f'<div class="annonce"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}{" | ⏰ avant le "+e(i["date_limite"]) if i["date_limite"] else ""}</p><p>{e(i["texte"])}</p>'
+        html+=f'<div class="annonce"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}{" | ⏰ avant le "+str(e(i["date_limite"])) if i["date_limite"] else ""}</p><p>{e(i["texte"])}</p>'
         if i["lien"] and i["lien"].startswith("https://"): html+=f'<a href="{e(i["lien"])}" target="_blank">🔗 Source officielle</a>'
         if session.get("admin"): html+=f'<a href="/infos/supprimer/{i["id"]}">🗑 Supprimer</a>'
         html+="</div>"
