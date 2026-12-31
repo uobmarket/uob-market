@@ -161,10 +161,10 @@ def campus():
     if q: req+=" AND nom ILIKE ?"; par.append("%"+q+"%")
     if typ: req+=" AND type_lieu=?"; par.append(typ)
     conn=base(); lieux=conn.execute(req+" ORDER BY type_lieu, nom", par).fetchall(); conn.close()
-    marqueurs="".join([f"L.marker([{l['latitude']},{l['longitude']}]).addTo(carte).bindPopup({jsonify(e(l['nom'])).get_data(as_text=True)});" for l in lieux])
+    marqueurs="".join([f"L.marker([{l['latitude']},{l['longitude']}]).addTo(carte).bindPopup({jsonify(str(e(l['nom']))).get_data(as_text=True)});" for l in lieux])
     html=style+menu()+"<h1>🗺️ Campus UOB</h1><p class='slogan'>Amphis, bâtiments et services, localisés par les étudiants.</p>"
     html+='<div id="carte"></div><script>var carte=L.map("carte").setView([0.4207,9.4453],16);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(carte);'+marqueurs+'</script>'
-    html+='<form><p><input name="q" placeholder="Chercher un amphi, un bâtiment..." value="'+e(q)+'"><button>Chercher</button></p></form>'
+    html+=f'<form><p><input name="q" placeholder="Chercher un amphi, un bâtiment..." value="{e(q)}"><button>Chercher</button></p></form>'
     html+='<div class="chips"><a class="chip" href="/campus">Tout</a>'+"".join([f'<a class="chip" href="/campus?type_lieu={t}">{t}</a>' for t in TYPES_LIEU])+'</div>'
     if not lieux: html+="<p>Aucun lieu validé pour le moment. Sois le premier à en localiser un, devant l'entrée du lieu.</p>"
     for l in lieux:
@@ -363,7 +363,7 @@ def cours():
     datalist_parcours='<datalist id="parcours">'+"".join([f'<option value="{e(p)}">' for p in tous_parcours])+"</datalist>"
     options_sem="".join([f'<option{" selected" if s==sem else ""}>{s}</option>' for s in SEMESTRES])
     html=style+menu()+entete("📚 Cours","cours.jpg")
-    if dep or mat or typ: html+=f"<h2>{e(dep)} {('› '+e(par_cours)) if par_cours else ''} {('› '+e(sem)) if sem else ''} {('› '+e(mat)) if mat else ''} {('› '+e(typ)) if typ else ''}</h2><a href='/departements'>🎓 Tous les départements</a>"
+    if dep or mat or typ: html+=f"<h2>{e(dep)} {('› '+str(e(par_cours))) if par_cours else ''} {('› '+str(e(sem))) if sem else ''} {('› '+str(e(mat))) if mat else ''} {('› '+str(e(typ))) if typ else ''}</h2><a href='/departements'>🎓 Tous les départements</a>"
     html+=f'<h2>Partager un document</h2><form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Titre du document" required></p><p><select name="faculte">{options_fac}</select></p><p><select name="departement">{options_dep}</select></p><p><input name="parcours" list="parcours" placeholder="Parcours, ex : Parcours professionnel" value="{e(par_cours)}">{datalist_parcours}</p><p><select name="semestre">{options_sem}</select></p><p><input name="matiere" list="matieres" placeholder="Matière, ex : Cartographie générale" value="{e(mat)}">{datalist}</p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc">'+"".join([f"<option>{t}</option>" for t in TYPES_DOC])+'</select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
     if not liste: html+="<p>Aucun document ici pour le moment. Sois le premier à partager !</p>"
     for c in liste: html+=f'<div class="annonce"><h3>📚 {e(c["titre"])}</h3><p>{e(c["faculte"])} | {e(c["departement"])} | {e(c["parcours"])}</p><p>{e(c["semestre"])} | {e(c["matiere"])} | {e(c["type_doc"])} | ⬇️ {c["telechargements"]}</p><a href="/cours/telecharger/{c["id"]}">⬇️ Télécharger</a></div>'
@@ -401,7 +401,7 @@ def resto_cnou():
         auj=datetime.now().strftime("%Y-%m-%d")
         html+=f'<h2>👩‍🍳 Publier un plat</h2><form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Plat" required></p><p><input name="description" placeholder="Détails"></p><p><input name="prix" placeholder="Prix"></p><p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select><input type="date" name="date_menu" value="{auj}"></p><p><input type="file" name="photo" accept="image/*"></p><p><button>Publier</button></p></form>'
     else: html+='<p><a href="/admin">🔐 Espace CNOU</a></p>'
-    for m in menus: html+=f'<div class="annonce">{"<img src=/static/uploads/"+e(m["photo"])+">" if m["photo"] else ""}<h3>🍽️ {e(m["titre"])}</h3><p>{e(m["moment"])} | {e(m["date_menu"])}</p><p>{e(m["description"])}</p><p><b>{e(m["prix"])} FCFA</b></p></div>'
+    for m in menus: html+=f'<div class="annonce">{"<img src=/static/uploads/"+str(e(m["photo"]))+">" if m["photo"] else ""}<h3>🍽️ {e(m["titre"])}</h3><p>{e(m["moment"])} | {e(m["date_menu"])}</p><p>{e(m["description"])}</p><p><b>{e(m["prix"])} FCFA</b></p></div>'
     return html
 @app.route("/resto-cnou/supprimer/<int:id>")
 def supprimer_menu_cnou(id):
