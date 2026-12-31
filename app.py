@@ -12,11 +12,8 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 MOT_DE_PASSE_ADMIN = os.environ.get("ADMIN_PASSWORD", "uob2026")
-DUREE_ANNONCE_JOURS = 30
-PRIX_EPINGLE = 500
 def e(x): return escape(x if x is not None else "")
 CATEGORIES = ["Livres","Téléphones","Vêtements","Logement","Services","Autre"]
-POINTS_RENCONTRE = ["Devant la BU","Amphi principal","Resto U","Entrée principale UOB","Arrêt de bus UOB"]
 DEPARTEMENTS = {
 "FLSH - Lettres et Sciences Humaines": {
 "Anthropologie": ["Anthropologie culturelle","Anthropologie sociale","Ethnographie","Anthropologie de la parenté","Anthropologie religieuse","Méthodologie de terrain"],
@@ -45,55 +42,47 @@ DEPARTEMENTS = {
 "Informatique": ["Algorithmique","Programmation Python","Bases de données","Réseaux","Systèmes d'exploitation","Développement web"],
 "Géologie": ["Géologie générale","Minéralogie","Pétrologie","Géologie structurale","Hydrogéologie","Géophysique"]}}
 TYPES_DOC = ["Cours","TP","TD","Exercice corrigé","Ancien sujet","Résumé"]
-PARCOURS = {"Géographie": {
-"Parcours fondamental": {},
-"Parcours professionnel - Géotechnologie appliquée au développement et à l'environnement durable": {
-"L1 - Semestre 1": ["Bases de données (BDD)","Géotraitement","Cartographie générale","Initiation à l'informatique","Initiation à la programmation"],
-"L1 - Semestre 2": ["Mathématiques appliquées","Physique appliquée","Statistiques descriptives","Cartographie thématique","Initiation à RStudio"]}}}
+PARCOURS = {"Géographie": {"Parcours fondamental": {},"Parcours professionnel - Géotechnologie appliquée au développement et à l'environnement durable": {"L1 - Semestre 1": ["Bases de données (BDD)","Géotraitement","Cartographie générale","Initiation à l'informatique","Initiation à la programmation"],"L1 - Semestre 2": ["Mathématiques appliquées","Physique appliquée","Statistiques descriptives","Cartographie thématique","Initiation à RStudio"]}}}
 SEMESTRES = ["L1 - Semestre 1","L1 - Semestre 2","L2 - Semestre 3","L2 - Semestre 4","L3 - Semestre 5","L3 - Semestre 6","M1 - Semestre 7","M1 - Semestre 8","M2 - Semestre 9","M2 - Semestre 10"]
 TYPES_LIEU = ["Amphi","Bâtiment","Faculté","Service","Bibliothèque","Resto","Logement","Sport","Autre"]
 CATEGORIES_FIL = ["❓ Question","📢 Info","🤝 Entraide","🎉 Vie du campus"]
+TYPES_SERVICE = ["🧺 Lessive","🍔 Livraison nourriture","🛒 Courses","💇 Coiffure","📱 Réparation téléphone","💻 Réparation ordinateur","📦 Déménagement","🧹 Ménage","✂️ Couture","📸 Photo / Vidéo","🎨 Design / Affiche","Autre"]
 class Base:
-    def __init__(self):
-        self.conn = psycopg2.connect(os.environ["DATABASE_URL"], cursor_factory=RealDictCursor)
+    def __init__(self): self.conn = psycopg2.connect(os.environ["DATABASE_URL"], cursor_factory=RealDictCursor)
     def execute(self, sql, params=()):
-        cur = self.conn.cursor()
-        cur.execute(sql.replace("?", "%s"), params)
-        return cur
+        cur = self.conn.cursor(); cur.execute(sql.replace("?", "%s"), params); return cur
     def commit(self): self.conn.commit()
     def close(self): self.conn.close()
 def base(): return Base()
 def maintenant(): return datetime.now().strftime("%d/%m/%Y à %H:%M")
 def init_base():
     conn = base()
-    conn.execute("CREATE TABLE IF NOT EXISTS utilisateurs (id SERIAL PRIMARY KEY, nom TEXT, numero_etudiant TEXT UNIQUE, whatsapp TEXT, mot_de_passe TEXT, date_inscription TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS annonces (id SERIAL PRIMARY KEY, titre TEXT, description TEXT, prix TEXT, quartier TEXT, whatsapp TEXT, photo TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, categorie TEXT DEFAULT 'Autre', type_offre TEXT DEFAULT 'Vente', echange TEXT DEFAULT '', verifie INTEGER DEFAULT 0, signalements INTEGER DEFAULT 0, vues INTEGER DEFAULT 0, user_id INTEGER, date_expiration TEXT, epingle_jusqua TEXT, demande_epingle INTEGER DEFAULT 0)")
-    conn.execute("CREATE TABLE IF NOT EXISTS photos (id SERIAL PRIMARY KEY, annonce_id INTEGER, fichier TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS demandes (id SERIAL PRIMARY KEY, titre TEXT, budget TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS perdus (id SERIAL PRIMARY KEY, objet TEXT, lieu TEXT, type_objet TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS trajets (id SERIAL PRIMARY KEY, depart TEXT, arrivee TEXT, heure TEXT, prix TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS notes (id SERIAL PRIMARY KEY, whatsapp TEXT, note INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS notifications (id SERIAL PRIMARY KEY, user_id INTEGER, message TEXT, lu INTEGER DEFAULT 0, date_envoi TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS alertes (id SERIAL PRIMARY KEY, user_id INTEGER, mot_cle TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS commentaires (id SERIAL PRIMARY KEY, annonce_id INTEGER, user_id INTEGER, nom TEXT, texte TEXT, date_envoi TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS pubs (id SERIAL PRIMARY KEY, titre TEXT, texte TEXT, whatsapp TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS resets (id SERIAL PRIMARY KEY, numero_etudiant TEXT, code TEXT, date_demande TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS cours (id SERIAL PRIMARY KEY, titre TEXT, matiere TEXT, filiere TEXT, niveau TEXT, type_doc TEXT, fichier TEXT, lien TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, telechargements INTEGER DEFAULT 0)")
-    conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS faculte TEXT DEFAULT ''")
-    conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS departement TEXT DEFAULT ''")
-    conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS parcours TEXT DEFAULT ''")
-    conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS semestre TEXT DEFAULT ''")
-    conn.execute("CREATE TABLE IF NOT EXISTS impressions (id SERIAL PRIMARY KEY, quartier TEXT, prix_page TEXT, couleur TEXT, details TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS menus_cnou (id SERIAL PRIMARY KEY, titre TEXT, description TEXT, prix TEXT, moment TEXT, date_menu TEXT, photo TEXT, date_depot TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS infos (id SERIAL PRIMARY KEY, titre TEXT, categorie TEXT, texte TEXT, date_limite TEXT, lien TEXT, date_depot TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS logements (id SERIAL PRIMARY KEY, titre TEXT, type_logement TEXT, prix INTEGER, quartier TEXT, description TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS jobs (id SERIAL PRIMARY KEY, titre TEXT, type_job TEXT, description TEXT, remuneration TEXT, quartier TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("CREATE TABLE IF NOT EXISTS lieux (id SERIAL PRIMARY KEY, nom TEXT, type_lieu TEXT, description TEXT, latitude DOUBLE PRECISION, longitude DOUBLE PRECISION, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
-    conn.execute("ALTER TABLE lieux ADD COLUMN IF NOT EXISTS photo TEXT DEFAULT ''")
-    conn.execute("CREATE TABLE IF NOT EXISTS posts (id SERIAL PRIMARY KEY, texte TEXT, categorie TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, nom TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS post_likes (id SERIAL PRIMARY KEY, post_id INTEGER, user_id INTEGER, UNIQUE(post_id,user_id))")
-    conn.execute("CREATE TABLE IF NOT EXISTS post_commentaires (id SERIAL PRIMARY KEY, post_id INTEGER, user_id INTEGER, nom TEXT, texte TEXT, date_envoi TEXT)")
-    conn.execute("CREATE TABLE IF NOT EXISTS urgences (id SERIAL PRIMARY KEY, nom TEXT, numero TEXT, description TEXT)")
+    for sql in [
+    "CREATE TABLE IF NOT EXISTS utilisateurs (id SERIAL PRIMARY KEY, nom TEXT, numero_etudiant TEXT UNIQUE, whatsapp TEXT, mot_de_passe TEXT, date_inscription TEXT)",
+    "CREATE TABLE IF NOT EXISTS annonces (id SERIAL PRIMARY KEY, titre TEXT, description TEXT, prix TEXT, quartier TEXT, whatsapp TEXT, photo TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, categorie TEXT DEFAULT 'Autre', type_offre TEXT DEFAULT 'Vente', echange TEXT DEFAULT '', verifie INTEGER DEFAULT 0, signalements INTEGER DEFAULT 0, vues INTEGER DEFAULT 0, user_id INTEGER, date_expiration TEXT, epingle_jusqua TEXT, demande_epingle INTEGER DEFAULT 0)",
+    "CREATE TABLE IF NOT EXISTS photos (id SERIAL PRIMARY KEY, annonce_id INTEGER, fichier TEXT)",
+    "CREATE TABLE IF NOT EXISTS demandes (id SERIAL PRIMARY KEY, titre TEXT, budget TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)",
+    "CREATE TABLE IF NOT EXISTS perdus (id SERIAL PRIMARY KEY, objet TEXT, lieu TEXT, type_objet TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)",
+    "CREATE TABLE IF NOT EXISTS trajets (id SERIAL PRIMARY KEY, depart TEXT, arrivee TEXT, heure TEXT, prix TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)",
+    "CREATE TABLE IF NOT EXISTS notes (id SERIAL PRIMARY KEY, whatsapp TEXT, note INTEGER)",
+    "CREATE TABLE IF NOT EXISTS notifications (id SERIAL PRIMARY KEY, user_id INTEGER, message TEXT, lu INTEGER DEFAULT 0, date_envoi TEXT)",
+    "CREATE TABLE IF NOT EXISTS alertes (id SERIAL PRIMARY KEY, user_id INTEGER, mot_cle TEXT)",
+    "CREATE TABLE IF NOT EXISTS commentaires (id SERIAL PRIMARY KEY, annonce_id INTEGER, user_id INTEGER, nom TEXT, texte TEXT, date_envoi TEXT)",
+    "CREATE TABLE IF NOT EXISTS pubs (id SERIAL PRIMARY KEY, titre TEXT, texte TEXT, whatsapp TEXT)",
+    "CREATE TABLE IF NOT EXISTS resets (id SERIAL PRIMARY KEY, numero_etudiant TEXT, code TEXT, date_demande TEXT)",
+    "CREATE TABLE IF NOT EXISTS cours (id SERIAL PRIMARY KEY, titre TEXT, matiere TEXT, filiere TEXT, niveau TEXT, type_doc TEXT, fichier TEXT, lien TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, telechargements INTEGER DEFAULT 0, faculte TEXT DEFAULT '', departement TEXT DEFAULT '', parcours TEXT DEFAULT '', semestre TEXT DEFAULT '')",
+    "CREATE TABLE IF NOT EXISTS impressions (id SERIAL PRIMARY KEY, quartier TEXT, prix_page TEXT, couleur TEXT, details TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)",
+    "CREATE TABLE IF NOT EXISTS menus_cnou (id SERIAL PRIMARY KEY, titre TEXT, description TEXT, prix TEXT, moment TEXT, date_menu TEXT, photo TEXT, date_depot TEXT)",
+    "CREATE TABLE IF NOT EXISTS infos (id SERIAL PRIMARY KEY, titre TEXT, categorie TEXT, texte TEXT, date_limite TEXT, lien TEXT, date_depot TEXT)",
+    "CREATE TABLE IF NOT EXISTS logements (id SERIAL PRIMARY KEY, titre TEXT, type_logement TEXT, prix INTEGER, quartier TEXT, description TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)",
+    "CREATE TABLE IF NOT EXISTS jobs (id SERIAL PRIMARY KEY, titre TEXT, type_job TEXT, description TEXT, remuneration TEXT, quartier TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)",
+    "CREATE TABLE IF NOT EXISTS lieux (id SERIAL PRIMARY KEY, nom TEXT, type_lieu TEXT, description TEXT, latitude DOUBLE PRECISION, longitude DOUBLE PRECISION, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, photo TEXT DEFAULT '')",
+    "CREATE TABLE IF NOT EXISTS posts (id SERIAL PRIMARY KEY, texte TEXT, categorie TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, nom TEXT)",
+    "CREATE TABLE IF NOT EXISTS post_likes (id SERIAL PRIMARY KEY, post_id INTEGER, user_id INTEGER, UNIQUE(post_id,user_id))",
+    "CREATE TABLE IF NOT EXISTS post_commentaires (id SERIAL PRIMARY KEY, post_id INTEGER, user_id INTEGER, nom TEXT, texte TEXT, date_envoi TEXT)",
+    "CREATE TABLE IF NOT EXISTS services (id SERIAL PRIMARY KEY, titre TEXT, type_service TEXT, description TEXT, prix TEXT, quartier TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, nom TEXT)",
+    "CREATE TABLE IF NOT EXISTS urgences (id SERIAL PRIMARY KEY, nom TEXT, numero TEXT, description TEXT)"]:
+        conn.execute(sql)
     if not conn.execute("SELECT id FROM urgences").fetchone():
         for nom,numero,desc in [("Police secours","177","À vérifier localement"),("Pompiers","18","À vérifier localement"),("SAMU / Ambulance","1300","À vérifier localement")]:
             conn.execute("INSERT INTO urgences (nom,numero,description) VALUES (?,?,?)", (nom,numero,desc))
@@ -101,40 +90,35 @@ def init_base():
         conn.execute("INSERT INTO infos (titre,categorie,texte,date_limite,lien,date_depot) VALUES (?,?,?,?,?,?)", ("Chambres CNOU 2026-2027 : dépôt des dossiers", "Logement", "Dépôt du 4 au 15 janvier 2027 au CNOU, campus UOB. Dossier : demande manuscrite au DG-CNOU, copie carte d'étudiant ou reçu d'inscription, certificat de scolarité, 2 photos d'identité, attestation de bourse si boursier, enveloppe A4, copie acte de naissance, certificat médical 3 000 FCFA au centre médical UOB, frais de dossier 3 000 FCFA.", "2027-01-15", "", maintenant()))
     conn.commit(); conn.close()
 init_base()
-style = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Mon UOB</title><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#ffffff"><link rel="apple-touch-icon" href="https://placehold.co/512x512/8b4513/white/png?text=Mon+UOB"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}</script><style>*{box-sizing:border-box}body{background:#ffffff;color:#1c1e21;font-family:'Poppins',Arial,sans-serif;font-size:14px;font-weight:400;text-align:center;margin:0;padding:10px 10px 80px}h1{font-size:22px;font-weight:700;margin:12px 0}h2{font-size:17px}h3{font-size:15px;margin:6px 0}a{background:#f0f2f5;color:#1c1e21;padding:7px 12px;margin:3px;text-decoration:none;font-size:13px;font-weight:600;border-radius:18px;display:inline-block}.annonce{background:#ffffff;border:1px solid #e4e6eb;border-radius:12px;padding:12px;margin:10px auto;max-width:620px;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.08)}.annonce img{max-width:100%;border-radius:8px}.pub{background:#fdf3e7;border:1px solid #e8d5c0;color:#1c1e21;border-radius:12px;padding:12px;margin:10px auto;max-width:900px;text-align:left}input,select,textarea{background:#ffffff;color:#1c1e21;border:1px solid #ccd0d5;padding:9px 13px;border-radius:20px;margin:3px;font-family:inherit;font-size:14px;max-width:95%}textarea{border-radius:14px;width:95%}button{background:#8b4513;color:white;border:0;padding:9px 18px;border-radius:20px;cursor:pointer;font-family:inherit;font-weight:700;font-size:14px}.barre{max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}.logo{font-size:24px;font-weight:800;text-align:left;line-height:1;color:#1c1e21}.logo span{color:#8b4513}.logo small{display:block;font-size:15px;letter-spacing:3px}.burger{background:none;border:0;color:#1c1e21;font-size:26px;cursor:pointer;padding:5px}.installer{background:#8b4513;color:white;border:0;padding:10px 20px;border-radius:20px;font-weight:700;font-size:14px;margin:10px auto 0;display:block}.fond{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:98}.fond.ouvert{display:block}.tiroir{display:none;position:fixed;top:0;right:0;width:75%;max-width:320px;height:100%;background:#ffffff;z-index:99;padding:16px;text-align:left;overflow:auto;box-shadow:-5px 0 20px rgba(0,0,0,.2)}.tiroir.ouvert{display:block}.tiroir a{display:block;background:none;border-radius:0;padding:12px 5px;font-size:15px;font-weight:600;border-bottom:1px solid #e4e6eb}.recherche{max-width:900px;margin:10px auto;background:#f0f2f5;border-radius:24px;padding:4px 4px 4px 14px;display:flex;align-items:center}.recherche input{flex:1;background:none;border:0;outline:none;color:#1c1e21;font-size:14px}.recherche input::placeholder{color:#65676b}.recherche button{background:none;border:0;padding:5px 8px;display:flex}.chips{max-width:900px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:none;white-space:nowrap}.chips::-webkit-scrollbar{display:none}.chip{white-space:nowrap;font-weight:600}.chip.actif{background:#8b4513;color:white}.grille{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:900px;margin:10px auto;text-align:left}.produit{background:#ffffff;border:1px solid #e4e6eb;border-radius:10px;overflow:hidden;color:#1c1e21;padding:0;margin:0;box-shadow:0 1px 3px rgba(0,0,0,.08)}.produit img{width:100%;height:135px;object-fit:cover;display:block}.produit .sansphoto{height:135px;display:flex;align-items:center;justify-content:center;font-size:45px;background:#f0f2f5}.produit .infos{padding:8px}.produit .prix{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.produit .titre{font-size:13px;font-weight:400;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.produit .lieu{color:#65676b;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bas{position:fixed;left:0;right:0;bottom:0;background:#ffffff;display:flex;justify-content:space-around;padding:6px 0;z-index:97;border-top:1px solid #e4e6eb}.bas a{background:none;margin:0;padding:3px;font-size:11px;text-align:center;color:#1c1e21}.bas .plus{background:#8b4513;color:white;width:44px;height:44px;border-radius:50%;font-size:28px;line-height:44px;padding:0}.entete{height:160px;max-width:900px;margin:0 auto 14px;border-radius:14px;background-size:cover;background-position:center;color:white;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1000px rgba(0,0,0,.45);padding:12px}.slogan{color:#65676b;font-size:13px}.diaporama{position:relative;height:180px;max-width:900px;margin:10px auto 0;overflow:hidden;border-radius:14px}.diaporama img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s}.diaporama img.active{opacity:1}.diaporama-texte{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;background:rgba(0,0,0,.35);padding:12px}#carte{height:340px;max-width:900px;margin:10px auto;border-radius:14px;z-index:1}.urgence{background:#c0392b;color:white;font-size:16px;padding:12px 20px}</style></head><body>"""
+style = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Mon UOB</title><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#ffffff"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js')}</script><style>*{box-sizing:border-box}body{background:#fff;color:#1c1e21;font-family:'Poppins',Arial,sans-serif;font-size:14px;text-align:center;margin:0;padding:10px 10px 80px}h1{font-size:22px}h2{font-size:17px}h3{font-size:15px;margin:6px 0}a{background:#f0f2f5;color:#1c1e21;padding:7px 12px;margin:3px;text-decoration:none;font-size:13px;font-weight:600;border-radius:18px;display:inline-block}.annonce{background:#fff;border:1px solid #e4e6eb;border-radius:12px;padding:12px;margin:10px auto;max-width:620px;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.08)}.annonce img{max-width:100%;border-radius:8px}.pub{background:#fdf3e7;border:1px solid #e8d5c0;border-radius:12px;padding:12px;margin:10px auto;max-width:900px;text-align:left}input,select,textarea{background:#fff;color:#1c1e21;border:1px solid #ccd0d5;padding:9px 13px;border-radius:20px;margin:3px;font-family:inherit;font-size:14px;max-width:95%}textarea{border-radius:14px;width:95%}button{background:#8b4513;color:#fff;border:0;padding:9px 18px;border-radius:20px;cursor:pointer;font-family:inherit;font-weight:700}.barre{max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}.logo{font-size:24px;font-weight:800;text-align:left;line-height:1}.logo span{color:#8b4513}.logo small{display:block;font-size:15px;letter-spacing:3px}.burger{background:none;border:0;font-size:26px;cursor:pointer}.installer{background:#8b4513;color:#fff;border:0;padding:10px 20px;border-radius:20px;font-weight:700;margin:10px auto 0;display:block}.fond{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:98}.fond.ouvert{display:block}.tiroir{display:none;position:fixed;top:0;right:0;width:75%;max-width:320px;height:100%;background:#fff;z-index:99;padding:16px;text-align:left;overflow:auto}.tiroir.ouvert{display:block}.tiroir a{display:block;background:none;border-radius:0;padding:12px 5px;font-size:15px;border-bottom:1px solid #e4e6eb}.recherche{max-width:900px;margin:10px auto;background:#f0f2f5;border-radius:24px;padding:4px 4px 4px 14px;display:flex;align-items:center}.recherche input{flex:1;background:none;border:0;outline:none}.recherche button{background:none;border:0;padding:5px 8px;display:flex}.chips{max-width:900px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;padding:4px 0;scrollbar-width:none;white-space:nowrap}.chips::-webkit-scrollbar{display:none}.chip.actif{background:#8b4513;color:#fff}.grille{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:900px;margin:10px auto;text-align:left}.produit{background:#fff;border:1px solid #e4e6eb;border-radius:10px;overflow:hidden;padding:0;margin:0}.produit img{width:100%;height:135px;object-fit:cover;display:block}.produit .sansphoto{height:135px;display:flex;align-items:center;justify-content:center;font-size:45px;background:#f0f2f5}.produit .infos{padding:8px}.produit .prix{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.produit .titre{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.produit .lieu{color:#65676b;font-size:12px}.bas{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;justify-content:space-around;padding:6px 0;z-index:97;border-top:1px solid #e4e6eb}.bas a{background:none;margin:0;padding:3px;font-size:11px}.bas .plus{background:#8b4513;color:#fff;width:44px;height:44px;border-radius:50%;font-size:28px;line-height:44px;padding:0}.entete{height:160px;max-width:900px;margin:0 auto 14px;border-radius:14px;background-size:cover;background-position:center;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1000px rgba(0,0,0,.45);padding:12px}.slogan{color:#65676b;font-size:13px}.diaporama{position:relative;height:180px;max-width:900px;margin:10px auto 0;overflow:hidden;border-radius:14px}.diaporama img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s}.diaporama img.active{opacity:1}.diaporama-texte{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;background:rgba(0,0,0,.35);padding:12px}#carte{height:340px;max-width:900px;margin:10px auto;border-radius:14px;z-index:1}.urgence{background:#c0392b;color:#fff;font-size:16px;padding:12px 20px}</style></head><body>"""
 PHOTOS = {"accueil1":"https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80","accueil2":"https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1200&q=80","accueil3":"https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80","accueil4":"https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80","marche.jpg":"https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80","cours.jpg":"https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1200&q=80","resto.jpg":"https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=80","perdus.jpg":"https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80","covoiturage.jpg":"https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&q=80","logement.jpg":"https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80","jobs.jpg":"https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=80"}
 def diaporama():
-    liens=[PHOTOS["accueil1"],PHOTOS["accueil2"],PHOTOS["accueil3"],PHOTOS["accueil4"]]
+    liens=[PHOTOS[k] for k in ["accueil1","accueil2","accueil3","accueil4"]]
     photos="".join([f'<img src="{lien}" class="{"active" if n==0 else ""}">' for n,lien in enumerate(liens)])
     return f'''<div class="diaporama">{photos}<div class="diaporama-texte"><h1>Mon UOB</h1><p>Tout ton campus, dans ta poche.</p></div></div><script>let i=0;const p=document.querySelectorAll('.diaporama img');setInterval(()=>{{p[i].classList.remove('active');i=(i+1)%p.length;p[i].classList.add('active')}},3500);</script>'''
 def entete(titre,photo): return f'<div class="entete" style="background-image:url({PHOTOS[photo]})"><h1>{titre}</h1></div>'
 @app.route("/manifest.json")
 def manifest(): return jsonify({"name":"Mon UOB","short_name":"Mon UOB","start_url":"/","display":"standalone","background_color":"#ffffff","theme_color":"#8b4513","icons":[{"src":"https://placehold.co/192x192/8b4513/white/png?text=Mon+UOB","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"https://placehold.co/512x512/8b4513/white/png?text=Mon+UOB","sizes":"512x512","type":"image/png","purpose":"any maskable"}]})
-@app.route("/icon.svg")
-def icon(): return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#8b4513"/><text x="50" y="68" font-size="55" text-anchor="middle">🎓</text></svg>', mimetype="image/svg+xml")
 @app.route("/sw.js")
-def sw(): return Response("self.addEventListener('install',function(e){self.skipWaiting()});self.addEventListener('fetch', function(e){e.respondWith(fetch(e.request).catch(function(){return caches.match(e.request)}))});", mimetype="application/javascript")
+def sw(): return Response("self.addEventListener('install',function(e){self.skipWaiting()});self.addEventListener('fetch',function(e){e.respondWith(fetch(e.request))});", mimetype="application/javascript")
 def utilisateur_connecte():
     if not session.get("user_id"): return None
     conn=base(); u=conn.execute("SELECT * FROM utilisateurs WHERE id=?", (session["user_id"],)).fetchone(); conn.close(); return u
 def menu():
-    u=utilisateur_connecte(); liens='<a href="/">🏠 Accueil</a><a href="/fil">💬 Fil du campus</a><a href="/infos">📢 Infos officielles</a><a href="/departements">🎓 Départements</a><a href="/campus">🗺️ Campus : amphis et bâtiments</a><a href="/urgence">🚨 Urgence</a><a href="/logement">🏠 Logement / Chez Nous</a><a href="/jobs">💼 Petits boulots</a><a href="/publier">➕ Publier une annonce</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a><a href="/resto-cnou">🍽️ Resto CNOU</a><a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a><a href="/favoris">❤️ Favoris</a><a href="/suivi">🔎 Suivi</a>'
+    u=utilisateur_connecte(); liens='<a href="/">🏠 Accueil</a><a href="/fil">💬 Fil du campus</a><a href="/services">🛎️ Services campus</a><a href="/infos">📢 Infos officielles</a><a href="/departements">🎓 Départements</a><a href="/campus">🗺️ Campus</a><a href="/urgence">🚨 Urgence</a><a href="/logement">🏠 Logement</a><a href="/jobs">💼 Petits boulots</a><a href="/publier">➕ Publier une annonce</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a><a href="/resto-cnou">🍽️ Resto CNOU</a><a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a><a href="/favoris">❤️ Favoris</a>'
     if u:
         conn=base(); nb=conn.execute("SELECT COUNT(*) as n FROM notifications WHERE user_id=? AND lu=0", (u["id"],)).fetchone()["n"]; conn.close()
         liens+=f'<a href="/mes-annonces">📦 Mes annonces</a><a href="/alertes">🔔 Alertes</a><a href="/notifications">📩 Notifications ({nb})</a><a href="/deconnexion">🚪 Déconnexion ({e(u["nom"])})</a>'
     else: liens+='<a href="/inscription">📝 Inscription</a><a href="/connexion">🔑 Connexion</a>'
     liens+='<a href="/a-propos">ℹ️ À propos</a><a href="/regles">📜 Règles</a><a href="/contact">💬 Contact</a>'
     profil="/mes-annonces" if u else "/connexion"
-    return f'''<div class="barre"><div class="logo"><span>Mon</span><small>UOB</small></div><button class="burger" onclick="ouvreMenu()">☰</button></div><button class="installer" id="btnInstaller" onclick="installerApp()">📱 Installer l'application</button><script>let invite=null;window.addEventListener('beforeinstallprompt',function(e){{e.preventDefault();invite=e}});function installerApp(){{if(invite){{invite.prompt()}}else{{alert("Pour installer : appuie sur les 3 points en haut de Chrome, puis sur Installer l'application.")}}}}if(window.matchMedia('(display-mode: standalone)').matches){{document.getElementById('btnInstaller').style.display='none'}}</script><div class="fond" id="fond" onclick="fermeMenu()"></div><div class="tiroir" id="tiroir"><button class="burger" onclick="fermeMenu()">✕</button>{liens}</div><script>function ouvreMenu(){{document.getElementById('tiroir').classList.add('ouvert');document.getElementById('fond').classList.add('ouvert')}}function fermeMenu(){{document.getElementById('tiroir').classList.remove('ouvert');document.getElementById('fond').classList.remove('ouvert')}}</script><div class="bas"><a href="/">🏠<br>Accueil</a><a href="/fil">💬<br>Fil</a><a class="plus" href="/publier">+</a><a href="/cours">📚<br>Cours</a><a href="{profil}">👤<br>Profil</a></div>'''
+    return f'''<div class="barre"><div class="logo"><span>Mon</span><small>UOB</small></div><button class="burger" onclick="ouvreMenu()">☰</button></div><button class="installer" id="btnInstaller" onclick="installerApp()">📱 Installer l'application</button><script>let invite=null;window.addEventListener('beforeinstallprompt',function(e){{e.preventDefault();invite=e}});function installerApp(){{if(invite){{invite.prompt()}}else{{alert("3 points en haut de Chrome, puis Installer l'application.")}}}}if(window.matchMedia('(display-mode: standalone)').matches){{document.getElementById('btnInstaller').style.display='none'}}</script><div class="fond" id="fond" onclick="fermeMenu()"></div><div class="tiroir" id="tiroir"><button class="burger" onclick="fermeMenu()">✕</button>{liens}</div><script>function ouvreMenu(){{document.getElementById('tiroir').classList.add('ouvert');document.getElementById('fond').classList.add('ouvert')}}function fermeMenu(){{document.getElementById('tiroir').classList.remove('ouvert');document.getElementById('fond').classList.remove('ouvert')}}</script><div class="bas"><a href="/">🏠<br>Accueil</a><a href="/fil">💬<br>Fil</a><a class="plus" href="/publier">+</a><a href="/services">🛎️<br>Services</a><a href="{profil}">👤<br>Profil</a></div>'''
 def notifier(user_id,message):
     if not user_id: return
     conn=base(); conn.execute("INSERT INTO notifications (user_id,message,date_envoi) VALUES (?,?,?)", (user_id,message,maintenant())); conn.commit(); conn.close()
 def expirer_annonces():
     conn=base(); conn.execute("UPDATE annonces SET statut='expiree' WHERE statut='validee' AND date_expiration IS NOT NULL AND date_expiration<?", (datetime.now().isoformat(),)); conn.commit(); conn.close()
 def est_epinglee(a): return a["epingle_jusqua"] and a["epingle_jusqua"]>datetime.now().isoformat()
-def note_vendeur(w):
-    conn=base(); r=conn.execute("SELECT AVG(note) as m, COUNT(*) as t FROM notes WHERE whatsapp=?", (w,)).fetchone(); conn.close()
-    return "Pas encore noté" if r["t"]==0 else f"⭐ {float(r['m']):.1f}/5 ({r['t']} avis)"
 def photos_annonce(a):
     conn=base(); p=conn.execute("SELECT fichier FROM photos WHERE annonce_id=?", (a["id"],)).fetchall(); conn.close()
     f=[x["fichier"] for x in p] or ([a["photo"]] if a["photo"] else [])
@@ -145,13 +129,32 @@ def carte_annonce(a):
     image=f'<img src="/static/uploads/{e(fichier)}">' if fichier else '<div class="sansphoto">🛍️</div>'
     return f'<a class="produit" href="/annonce/{a["id"]}">{image}<div class="infos"><div class="prix">{e(a["prix"])} FCFA{" 📌" if est_epinglee(a) else ""}</div><div class="titre">{e(a["titre"])}</div><div class="lieu">📍 {e(a["quartier"] or "UOB")}</div></div></a>'
 def afficher(a,admin=False,mienne=False):
-    html=f'<div class="annonce">{photos_annonce(a)}<h3>{e(a["titre"])}{" 📌" if est_epinglee(a) else ""}</h3><p>{e(a["categorie"])} | {e(a["type_offre"])} | 👁 {a["vues"]}</p><p>{e(a["description"])}</p><p><b>{e(a["prix"])} FCFA</b> - {e(a["quartier"])}</p><p>{note_vendeur(a["whatsapp"])}</p>'
-    if admin: html+=f'<p>N° {a["id"]} | {e(a["statut"])} | {e(a["whatsapp"])} | 🚨 {a["signalements"]}</p><a href="/admin/annonces/valider/{a["id"]}">✅ Valider</a><a href="/admin/annonces/rejeter/{a["id"]}">❌ Rejeter</a><a href="/admin/verifier/{a["id"]}">⭐ Vérifier</a><a href="/admin/epingler/{a["id"]}">📌 Épingler</a><a href="/admin/annonces/supprimer/{a["id"]}">🗑 Supprimer</a>'
+    html=f'<div class="annonce">{photos_annonce(a)}<h3>{e(a["titre"])}{" 📌" if est_epinglee(a) else ""}</h3><p>{e(a["categorie"])} | {e(a["type_offre"])} | 👁 {a["vues"]}</p><p>{e(a["description"])}</p><p><b>{e(a["prix"])} FCFA</b> - {e(a["quartier"])}</p>'
+    if admin: html+=f'<p>N° {a["id"]} | {e(a["statut"])} | {e(a["whatsapp"])}</p><a href="/admin/annonces/valider/{a["id"]}">✅ Valider</a><a href="/admin/annonces/rejeter/{a["id"]}">❌ Rejeter</a><a href="/admin/epingler/{a["id"]}">📌 Épingler</a><a href="/admin/annonces/supprimer/{a["id"]}">🗑 Supprimer</a>'
     elif mienne:
         html+=f'<p>Statut : {e(a["statut"])}</p><a href="/modifier/{a["id"]}">✏️ Modifier</a><a href="/supprimer/{a["id"]}">🗑 Supprimer</a>'
         if a["statut"]=="expiree": html+=f'<a href="/republier/{a["id"]}">🔄 Republier</a>'
     else: html+=f'<a href="/annonce/{a["id"]}">Voir</a><a href="/favori/{a["id"]}">❤️</a><a href="/signaler/{a["id"]}">🚨</a>'
     return html+"</div>"
+@app.route("/services", methods=["GET","POST"])
+def services():
+    u=utilisateur_connecte()
+    if request.method=="POST":
+        if not u: return redirect("/connexion")
+        conn=base(); conn.execute("INSERT INTO services (titre,type_service,description,prix,quartier,whatsapp,date_depot,user_id,nom) VALUES (?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("type_service","Autre"),request.form.get("description",""),request.form.get("prix",""),request.form.get("quartier",""),request.form["whatsapp"],maintenant(),u["id"],u["nom"])); conn.commit(); conn.close()
+        return style+menu()+"<h1>✅ Service reçu !</h1><p>Il apparaîtra après validation.</p><a href='/services'>Retour aux services</a>"
+    typ=request.args.get("type_service",""); q=request.args.get("q",""); conn=base()
+    req="SELECT * FROM services WHERE statut='validee'"; par=[]
+    if typ: req+=" AND type_service=?"; par.append(typ)
+    if q: req+=" AND (titre ILIKE ? OR quartier ILIKE ?)"; par+=["%"+q+"%","%"+q+"%"]
+    liste=conn.execute(req+" ORDER BY id DESC", par).fetchall(); conn.close()
+    html=style+menu()+"<h1>🛎️ Services campus</h1><p class='slogan'>Lessive, livraison, coiffure, réparation... par les étudiants, pour les étudiants.</p>"
+    html+=f'<form><p><input name="q" placeholder="Chercher un service, un quartier..." value="{e(q)}"><button>Chercher</button></p></form>'
+    html+='<div class="chips"><a class="chip" href="/services">Tout</a>'+"".join([f'<a class="chip" href="/services?type_service={t}">{t}</a>' for t in TYPES_SERVICE])+'</div>'
+    html+='<h2>Proposer ton service</h2><form method="post"><p><input name="titre" placeholder="Ex : Lessive rapide, retour le soir même" required></p><p><select name="type_service">'+"".join([f"<option>{t}</option>" for t in TYPES_SERVICE])+'</select></p><p><input name="description" placeholder="Détails, horaires, délais..."></p><p><input name="prix" placeholder="Prix, ex : 1 000 FCFA le kilo"><input name="quartier" placeholder="Quartier / campus"></p><p><input name="whatsapp" placeholder="WhatsApp" required></p><p><button>Publier mon service</button></p></form>'
+    if not liste: html+="<p>Aucun service validé pour le moment. Sois le premier à proposer le tien !</p>"
+    for s in liste: html+=f'<div class="annonce"><h3>{e(s["type_service"])}</h3><h3>{e(s["titre"])}</h3><p>par {e(s["nom"])} | 📍 {e(s["quartier"])}</p><p>{e(s["description"])}</p><p><b>{e(s["prix"])}</b></p><a href="https://wa.me/{e(s["whatsapp"])}">💬 Commander sur WhatsApp</a></div>'
+    return html
 @app.route("/fil", methods=["GET","POST"])
 def fil():
     u=utilisateur_connecte()
@@ -160,14 +163,14 @@ def fil():
         texte=request.form.get("texte","").strip()
         if not texte: return redirect("/fil")
         conn=base(); conn.execute("INSERT INTO posts (texte,categorie,date_depot,user_id,nom) VALUES (?,?,?,?,?)", (texte[:500],request.form.get("categorie",CATEGORIES_FIL[0]),maintenant(),u["id"],u["nom"])); conn.commit(); conn.close()
-        return style+menu()+"<h1>✅ Post reçu !</h1><p>Il apparaîtra sur le Fil après validation, pour éviter les insultes et les fausses infos.</p><a href='/fil'>Retour au Fil</a>"
+        return style+menu()+"<h1>✅ Post reçu !</h1><p>Il apparaîtra après validation.</p><a href='/fil'>Retour au Fil</a>"
     cat=request.args.get("categorie",""); conn=base()
     liste=conn.execute("SELECT * FROM posts WHERE statut='validee' AND categorie=? ORDER BY id DESC", (cat,)).fetchall() if cat else conn.execute("SELECT * FROM posts WHERE statut='validee' ORDER BY id DESC").fetchall()
-    html=style+menu()+"<h1>💬 Fil du campus</h1><p class='slogan'>Questions, infos, entraide et vie du campus, par les étudiants de l'UOB.</p>"
+    html=style+menu()+"<h1>💬 Fil du campus</h1><p class='slogan'>Questions, infos, entraide et vie du campus.</p>"
     html+='<div class="chips"><a class="chip" href="/fil">Tout</a>'+"".join([f'<a class="chip" href="/fil?categorie={c}">{c}</a>' for c in CATEGORIES_FIL])+'</div>'
     if u: html+='<div class="annonce"><form method="post"><p><select name="categorie">'+"".join([f"<option>{c}</option>" for c in CATEGORIES_FIL])+'</select></p><p><textarea name="texte" rows="3" maxlength="500" placeholder="Quoi de neuf sur le campus ?" required></textarea></p><p><button>Publier sur le Fil</button></p></form></div>'
     else: html+='<p><a href="/connexion">🔑 Connecte-toi pour poster</a></p>'
-    if not liste: html+="<p>Aucun post pour le moment. Sois le premier à lancer le Fil !</p>"
+    if not liste: html+="<p>Aucun post pour le moment. Sois le premier !</p>"
     for p in liste:
         likes=conn.execute("SELECT COUNT(*) as n FROM post_likes WHERE post_id=?", (p["id"],)).fetchone()["n"]
         coms=conn.execute("SELECT * FROM post_commentaires WHERE post_id=? ORDER BY id", (p["id"],)).fetchall()
@@ -180,8 +183,7 @@ def fil():
 def fil_like(id):
     u=utilisateur_connecte()
     if not u: return redirect("/connexion")
-    conn=base()
-    deja=conn.execute("SELECT id FROM post_likes WHERE post_id=? AND user_id=?", (id,u["id"])).fetchone()
+    conn=base(); deja=conn.execute("SELECT id FROM post_likes WHERE post_id=? AND user_id=?", (id,u["id"])).fetchone()
     if deja: conn.execute("DELETE FROM post_likes WHERE post_id=? AND user_id=?", (id,u["id"]))
     else: conn.execute("INSERT INTO post_likes (post_id,user_id) VALUES (?,?)", (id,u["id"]))
     conn.commit(); conn.close(); return redirect("/fil")
@@ -199,28 +201,24 @@ def campus():
     if request.method=="POST":
         if not u: return redirect("/connexion")
         try: lat=float(request.form["latitude"]); lng=float(request.form["longitude"])
-        except: return style+menu()+"<h1>❌ Position GPS non captée</h1><p>Active la localisation, mets-toi devant le lieu, puis appuie sur le bouton GPS avant d'envoyer.</p><a href='/campus'>Retour</a>"
+        except: return style+menu()+"<h1>❌ Position GPS non captée</h1><a href='/campus'>Retour</a>"
         photo=request.files.get("photo"); nom_photo=""
         if photo and photo.filename and photo.filename.rsplit(".",1)[-1].lower() in ["jpg","jpeg","png","webp"]:
             os.makedirs("static/uploads",exist_ok=True); nom_photo=secure_filename(photo.filename); photo.save(os.path.join("static/uploads",nom_photo))
         conn=base(); conn.execute("INSERT INTO lieux (nom,type_lieu,description,latitude,longitude,date_depot,user_id,photo) VALUES (?,?,?,?,?,?,?,?)", (request.form["nom"],request.form.get("type_lieu","Autre"),request.form.get("description",""),lat,lng,maintenant(),u["id"],nom_photo)); conn.commit(); conn.close()
-        return style+menu()+"<h1>✅ Lieu reçu !</h1><p>Merci, la position et la photo seront vérifiées avant d'apparaître sur la carte.</p><a href='/campus'>Retour à la carte</a>"
-    q=request.args.get("q",""); typ=request.args.get("type_lieu","")
-    req="SELECT * FROM lieux WHERE statut='validee'"; par=[]
+        return style+menu()+"<h1>✅ Lieu reçu !</h1><a href='/campus'>Retour à la carte</a>"
+    q=request.args.get("q",""); typ=request.args.get("type_lieu",""); req="SELECT * FROM lieux WHERE statut='validee'"; par=[]
     if q: req+=" AND nom ILIKE ?"; par.append("%"+q+"%")
     if typ: req+=" AND type_lieu=?"; par.append(typ)
     conn=base(); lieux=conn.execute(req+" ORDER BY type_lieu, nom", par).fetchall(); conn.close()
     marqueurs="".join([f"L.marker([{l['latitude']},{l['longitude']}]).addTo(carte).bindPopup({jsonify(str(e(l['nom']))).get_data(as_text=True)});" for l in lieux])
-    html=style+menu()+"<h1>🗺️ Campus UOB</h1><p class='slogan'>Amphis, bâtiments et services, localisés et photographiés par les étudiants.</p>"
+    html=style+menu()+"<h1>🗺️ Campus UOB</h1><p class='slogan'>Amphis et bâtiments localisés par les étudiants.</p>"
     html+='<div id="carte"></div><script>var carte=L.map("carte").setView([0.4207,9.4453],16);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(carte);'+marqueurs+'</script>'
-    html+=f'<form><p><input name="q" placeholder="Chercher un amphi, un bâtiment..." value="{e(q)}"><button>Chercher</button></p></form>'
+    html+=f'<form><p><input name="q" placeholder="Chercher un amphi..." value="{e(q)}"><button>Chercher</button></p></form>'
     html+='<div class="chips"><a class="chip" href="/campus">Tout</a>'+"".join([f'<a class="chip" href="/campus?type_lieu={t}">{t}</a>' for t in TYPES_LIEU])+'</div>'
-    if not lieux: html+="<p>Aucun lieu validé pour le moment. Sois le premier à en localiser un, devant l'entrée du lieu.</p>"
-    for l in lieux:
-        html+=f'<div class="annonce">{"<img src=/static/uploads/"+str(e(l["photo"]))+">" if l["photo"] else ""}<h3>📍 {e(l["nom"])}</h3><p>{e(l["type_lieu"])}</p><p>{e(l["description"])}</p><a href="https://www.google.com/maps/dir/?api=1&destination={l["latitude"]},{l["longitude"]}" target="_blank">🧭 Itinéraire</a></div>'
-    html+='<h2>➕ Ajouter un lieu</h2><p class="slogan">Mets-toi devant l\'entrée du lieu, active le GPS, appuie sur le bouton de capture, prends une photo de l\'entrée, puis envoie.</p>'
-    html+='<form method="post" enctype="multipart/form-data"><p><input name="nom" placeholder="Nom exact, ex : Amphi..." required></p><p><select name="type_lieu">'+"".join([f"<option>{t}</option>" for t in TYPES_LIEU])+'</select></p><p><input name="description" placeholder="Repère, ex : en face de la BU"></p><p>📸 Photo de l\'entrée : <input type="file" name="photo" accept="image/*"></p><input type="hidden" name="latitude" id="latitude"><input type="hidden" name="longitude" id="longitude"><p><button type="button" onclick="capturer()">📍 Je suis devant ce lieu</button></p><p id="etat-gps">Position pas encore captée</p><p><button>Envoyer le lieu</button></p></form>'
-    html+='''<script>function capturer(){var etat=document.getElementById('etat-gps');etat.textContent='Recherche du GPS...';if(!navigator.geolocation){etat.textContent='GPS non disponible sur ce téléphone';return}navigator.geolocation.getCurrentPosition(function(pos){document.getElementById('latitude').value=pos.coords.latitude;document.getElementById('longitude').value=pos.coords.longitude;etat.textContent='✅ Position captée, précision environ '+Math.round(pos.coords.accuracy)+' m. Tu peux envoyer.'},function(){etat.textContent='❌ GPS refusé ou introuvable. Active la localisation et réessaie dehors.'},{enableHighAccuracy:true,timeout:15000})}</script>'''
+    for l in lieux: html+=f'<div class="annonce">{"<img src=/static/uploads/"+str(e(l["photo"]))+">" if l["photo"] else ""}<h3>📍 {e(l["nom"])}</h3><p>{e(l["type_lieu"])}</p><p>{e(l["description"])}</p><a href="https://www.google.com/maps/dir/?api=1&destination={l["latitude"]},{l["longitude"]}" target="_blank">🧭 Itinéraire</a></div>'
+    html+='<h2>➕ Ajouter un lieu</h2><form method="post" enctype="multipart/form-data"><p><input name="nom" placeholder="Nom exact" required></p><p><select name="type_lieu">'+"".join([f"<option>{t}</option>" for t in TYPES_LIEU])+'</select></p><p><input name="description" placeholder="Repère"></p><p>📸 Photo : <input type="file" name="photo" accept="image/*"></p><input type="hidden" name="latitude" id="latitude"><input type="hidden" name="longitude" id="longitude"><p><button type="button" onclick="capturer()">📍 Je suis devant ce lieu</button></p><p id="etat-gps">Position pas encore captée</p><p><button>Envoyer le lieu</button></p></form>'
+    html+='''<script>function capturer(){var etat=document.getElementById('etat-gps');etat.textContent='Recherche du GPS...';navigator.geolocation.getCurrentPosition(function(pos){document.getElementById('latitude').value=pos.coords.latitude;document.getElementById('longitude').value=pos.coords.longitude;etat.textContent='✅ Position captée, précision '+Math.round(pos.coords.accuracy)+' m'},function(){etat.textContent='❌ GPS refusé, active la localisation'},{enableHighAccuracy:true,timeout:15000})}</script>'''
     return html
 @app.route("/urgence", methods=["GET","POST"])
 def urgence():
@@ -228,14 +226,13 @@ def urgence():
         if not session.get("admin"): return redirect("/admin")
         conn=base(); conn.execute("INSERT INTO urgences (nom,numero,description) VALUES (?,?,?)", (request.form["nom"],request.form["numero"],request.form.get("description",""))); conn.commit(); conn.close(); return redirect("/urgence")
     conn=base(); liste=conn.execute("SELECT * FROM urgences ORDER BY id").fetchall(); conn.close()
-    html=style+menu()+"<h1>🚨 Urgence</h1><p class='slogan'>Appuie sur un numéro pour appeler directement.</p>"
+    html=style+menu()+"<h1>🚨 Urgence</h1>"
     for x in liste:
-        numero_propre="".join([c for c in x["numero"] if c.isdigit() or c=="+"])
-        html+=f'<div class="annonce"><h3>{e(x["nom"])}</h3><p>{e(x["description"])}</p><a class="urgence" href="tel:{e(numero_propre)}">📞 {e(x["numero"])}</a>'
-        if session.get("admin"): html+=f'<a href="/urgence/supprimer/{x["id"]}">🗑 Supprimer</a>'
+        num="".join([c for c in x["numero"] if c.isdigit() or c=="+"])
+        html+=f'<div class="annonce"><h3>{e(x["nom"])}</h3><p>{e(x["description"])}</p><a class="urgence" href="tel:{e(num)}">📞 {e(x["numero"])}</a>'
+        if session.get("admin"): html+=f'<a href="/urgence/supprimer/{x["id"]}">🗑</a>'
         html+="</div>"
-    if session.get("admin"):
-        html+='<h2>Ajouter un numéro</h2><form method="post"><p><input name="nom" placeholder="Ex : Sécurité UOB" required></p><p><input name="numero" placeholder="Numéro" required></p><p><input name="description" placeholder="Détails"></p><p><button>Ajouter</button></p></form>'
+    if session.get("admin"): html+='<form method="post"><p><input name="nom" required></p><p><input name="numero" required></p><p><input name="description"></p><p><button>Ajouter</button></p></form>'
     return html
 @app.route("/urgence/supprimer/<int:id>")
 def supprimer_urgence(id):
@@ -254,7 +251,7 @@ def connexion():
         conn=base(); u=conn.execute("SELECT * FROM utilisateurs WHERE numero_etudiant=?", (request.form["numero_etudiant"],)).fetchone(); conn.close()
         if u and check_password_hash(u["mot_de_passe"], request.form["mot_de_passe"]): session["user_id"]=u["id"]; return redirect("/")
         return style+menu()+"<h1>❌ Incorrect</h1>"
-    return style+menu()+"<h1>🔑 Connexion</h1>"+'<form method="post"><p><input name="numero_etudiant" placeholder="Numéro étudiant" required></p><p><input type="password" name="mot_de_passe" placeholder="Mot de passe" required></p><p><button>Se connecter</button></p></form><a href="/inscription">S\'inscrire</a> <a href="/mot-de-passe-oublie">Mot de passe oublié ?</a>'
+    return style+menu()+"<h1>🔑 Connexion</h1>"+'<form method="post"><p><input name="numero_etudiant" required></p><p><input type="password" name="mot_de_passe" required></p><p><button>Se connecter</button></p></form><a href="/inscription">S\'inscrire</a> <a href="/mot-de-passe-oublie">Mot de passe oublié ?</a>'
 @app.route("/mot-de-passe-oublie", methods=["GET","POST"])
 def mot_de_passe_oublie():
     if request.method=="POST":
@@ -262,14 +259,14 @@ def mot_de_passe_oublie():
         if u:
             code=str(random.randint(100000,999999)); conn.execute("DELETE FROM resets WHERE numero_etudiant=?", (request.form["numero_etudiant"],)); conn.execute("INSERT INTO resets (numero_etudiant,code,date_demande) VALUES (?,?,?)", (request.form["numero_etudiant"],code,maintenant())); conn.commit()
         conn.close(); return style+menu()+'<h1>📩 Demande envoyée</h1><a href="https://wa.me/24162864028">💬 WhatsApp admin</a><br><a href="/reinitialiser">J\'ai mon code</a>'
-    return style+menu()+"<h1>🔑 Mot de passe oublié</h1>"+'<form method="post"><p><input name="numero_etudiant" required></p><p><button>Demander un code</button></p></form>'
+    return style+menu()+'<h1>🔑 Mot de passe oublié</h1><form method="post"><p><input name="numero_etudiant" required></p><p><button>Demander un code</button></p></form>'
 @app.route("/reinitialiser", methods=["GET","POST"])
 def reinitialiser():
     if request.method=="POST":
         conn=base(); r=conn.execute("SELECT id FROM resets WHERE numero_etudiant=? AND code=?", (request.form["numero_etudiant"],request.form["code"])).fetchone()
         if not r: conn.close(); return style+menu()+"<h1>❌ Code incorrect</h1>"
         conn.execute("UPDATE utilisateurs SET mot_de_passe=? WHERE numero_etudiant=?", (generate_password_hash(request.form["nouveau_mot_de_passe"]),request.form["numero_etudiant"])); conn.execute("DELETE FROM resets WHERE numero_etudiant=?", (request.form["numero_etudiant"],)); conn.commit(); conn.close(); return redirect("/connexion")
-    return style+menu()+"<h1>🔑 Nouveau mot de passe</h1>"+'<form method="post"><p><input name="numero_etudiant" required></p><p><input name="code" required></p><p><input type="password" name="nouveau_mot_de_passe" required></p><p><button>Changer</button></p></form>'
+    return style+menu()+'<h1>🔑 Nouveau mot de passe</h1><form method="post"><p><input name="numero_etudiant" required></p><p><input name="code" required></p><p><input type="password" name="nouveau_mot_de_passe" required></p><p><button>Changer</button></p></form>'
 @app.route("/deconnexion")
 def deconnexion_user(): session.pop("user_id",None); return redirect("/")
 @app.route("/notifications")
@@ -299,12 +296,11 @@ def accueil():
     if cat: req+=" AND categorie=?"; par.append(cat)
     req+=" ORDER BY (epingle_jusqua IS NOT NULL AND epingle_jusqua>?) DESC, id DESC"; par.append(datetime.now().isoformat())
     conn=base(); ann=conn.execute(req,par).fetchall(); pubs=conn.execute("SELECT * FROM pubs ORDER BY id DESC").fetchall(); infos_liste=conn.execute("SELECT * FROM infos ORDER BY id DESC LIMIT 3").fetchall(); conn.close()
-    loupe='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#65676b" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>'
     html=style+menu()+diaporama()
-    html+=f'<form class="recherche"><input name="q" placeholder="Rechercher sur Mon UOB" value="{e(q)}"><button>{loupe}</button></form>'
-    html+='<div class="chips"><a class="chip" href="/fil">💬 Fil</a><a class="chip" href="/infos">📢 Infos</a><a class="chip" href="/departements">🎓 Départements</a><a class="chip" href="/campus">🗺️ Campus</a><a class="chip" href="/urgence">🚨 Urgence</a><a class="chip" href="/logement">🏠 Logement</a><a class="chip" href="/jobs">💼 Jobs</a><a class="chip" href="/cours">📚 Cours</a><a class="chip" href="/resto-cnou">🍽️ Resto U</a></div>'
+    html+=f'<form class="recherche"><input name="q" placeholder="Rechercher sur Mon UOB" value="{e(q)}"><button>🔎</button></form>'
+    html+='<div class="chips"><a class="chip" href="/fil">💬 Fil</a><a class="chip" href="/services">🛎️ Services</a><a class="chip" href="/infos">📢 Infos</a><a class="chip" href="/departements">🎓 Départements</a><a class="chip" href="/campus">🗺️ Campus</a><a class="chip" href="/urgence">🚨 Urgence</a><a class="chip" href="/logement">🏠 Logement</a><a class="chip" href="/jobs">💼 Jobs</a><a class="chip" href="/cours">📚 Cours</a><a class="chip" href="/resto-cnou">🍽️ Resto U</a></div>'
     html+='<div class="chips"><a class="chip'+(" actif" if not cat else "")+'" href="/">Tout</a>'+"".join([f'<a class="chip{" actif" if cat==c else ""}" href="/?categorie={c}">{c}</a>' for c in CATEGORIES])+'</div>'
-    for i in infos_liste: html+=f'<div class="pub"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}{" | ⏰ avant le "+str(e(i["date_limite"])) if i["date_limite"] else ""}</p><a href="/infos">Voir le détail</a></div>'
+    for i in infos_liste: html+=f'<div class="pub"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}</p><a href="/infos">Voir</a></div>'
     for p in pubs: html+=f'<div class="pub"><h3>📢 {e(p["titre"])}</h3><p>{e(p["texte"])}</p><a href="https://wa.me/{e(p["whatsapp"])}">💬 Contacter</a></div>'
     html+='<h2 style="text-align:left;max-width:900px;margin:12px auto 0">Annonces à la une</h2>'
     html+='<div class="grille">'+"".join([carte_annonce(a) for a in ann])+'</div>' if ann else "<p>Aucune annonce pour le moment.</p>"
@@ -319,14 +315,13 @@ def infos():
         conn.commit(); conn.close(); return redirect("/infos")
     cat=request.args.get("categorie",""); conn=base()
     liste=conn.execute("SELECT * FROM infos WHERE categorie=? ORDER BY id DESC", (cat,)).fetchall() if cat else conn.execute("SELECT * FROM infos ORDER BY id DESC").fetchall(); conn.close()
-    html=style+menu()+"<h1>📢 Infos officielles</h1><p class='slogan'>Bourse, CNOU, inscriptions, examens. Vérifié avant publication.</p>"
+    html=style+menu()+"<h1>📢 Infos officielles</h1>"
     html+='<div class="chips"><a class="chip" href="/infos">Tout</a>'+"".join([f'<a class="chip" href="/infos?categorie={c}">{c}</a>' for c in ["Bourse","Logement","Inscriptions","Examens","Resto U","Autre"]])+'</div>'
-    if session.get("admin"):
-        html+='<h2>Publier une info</h2><form method="post"><p><input name="titre" placeholder="Titre" required></p><p><select name="categorie"><option>Bourse</option><option>Logement</option><option>Inscriptions</option><option>Examens</option><option>Resto U</option><option>Autre</option></select><input type="date" name="date_limite"></p><p><input name="texte" placeholder="Détails, pièces à fournir..." size="40"></p><p><input name="lien" placeholder="Lien officiel https://"></p><p><button>Publier et prévenir les étudiants</button></p></form>'
+    if session.get("admin"): html+='<form method="post"><p><input name="titre" required></p><p><select name="categorie"><option>Bourse</option><option>Logement</option><option>Inscriptions</option><option>Examens</option><option>Resto U</option><option>Autre</option></select><input type="date" name="date_limite"></p><p><input name="texte" size="40"></p><p><input name="lien" placeholder="https://"></p><p><button>Publier</button></p></form>'
     for i in liste:
-        html+=f'<div class="annonce"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}{" | ⏰ avant le "+str(e(i["date_limite"])) if i["date_limite"] else ""}</p><p>{e(i["texte"])}</p>'
-        if i["lien"] and i["lien"].startswith("https://"): html+=f'<a href="{e(i["lien"])}" target="_blank">🔗 Source officielle</a>'
-        if session.get("admin"): html+=f'<a href="/infos/supprimer/{i["id"]}">🗑 Supprimer</a>'
+        html+=f'<div class="annonce"><h3>📢 {e(i["titre"])}</h3><p>{e(i["categorie"])}{" | ⏰ "+str(e(i["date_limite"])) if i["date_limite"] else ""}</p><p>{e(i["texte"])}</p>'
+        if i["lien"] and i["lien"].startswith("https://"): html+=f'<a href="{e(i["lien"])}" target="_blank">🔗 Source</a>'
+        if session.get("admin"): html+=f'<a href="/infos/supprimer/{i["id"]}">🗑</a>'
         html+="</div>"
     return html
 @app.route("/infos/supprimer/<int:id>")
@@ -335,29 +330,26 @@ def supprimer_info(id):
     return redirect("/infos")
 @app.route("/departements")
 def departements():
-    html=style+menu()+"<h1>🎓 Départements de l'UOB</h1><p class='slogan'>Choisis ta faculté, ton département, ton parcours, ton semestre, ta matière : cours, TP et exercices corrigés.</p>"
-    for faculte,deps in DEPARTEMENTS.items():
-        html+=f'<div class="annonce"><h3>🏛️ {e(faculte)}</h3>'+"".join([f'<a href="/departement/{e(dep)}">{e(dep)}</a>' for dep in deps])+"</div>"
+    html=style+menu()+"<h1>🎓 Départements de l'UOB</h1>"
+    for faculte,deps in DEPARTEMENTS.items(): html+=f'<div class="annonce"><h3>🏛️ {e(faculte)}</h3>'+"".join([f'<a href="/departement/{e(dep)}">{e(dep)}</a>' for dep in deps])+"</div>"
     return html
 @app.route("/departement/<nom>")
 def departement(nom):
-    faculte_trouvee=""; matieres=[]
-    for faculte,deps in DEPARTEMENTS.items():
-        if nom in deps: faculte_trouvee=faculte; matieres=deps[nom]
-    if not matieres: return style+menu()+"<h1>Département introuvable</h1><a href='/departements'>Voir tous les départements</a>"
-    html=style+menu()+f"<h1>🎓 {e(nom)}</h1><p class='slogan'>{e(faculte_trouvee)}</p>"
+    fac=""; matieres=[]
+    for f,deps in DEPARTEMENTS.items():
+        if nom in deps: fac=f; matieres=deps[nom]
+    if not matieres: return style+menu()+"<h1>Introuvable</h1>"
+    html=style+menu()+f"<h1>🎓 {e(nom)}</h1><p class='slogan'>{e(fac)}</p>"
     if nom in PARCOURS:
         for parcours,semestres in PARCOURS[nom].items():
             html+=f'<div class="annonce"><h3>🛤️ {e(parcours)}</h3>'
-            if not semestres: html+="<p>Matières bientôt ajoutées, semestre par semestre.</p>"
-            for semestre,liste_matieres in semestres.items():
+            if not semestres: html+="<p>Matières bientôt ajoutées.</p>"
+            for semestre,liste_m in semestres.items():
                 html+=f"<h3>📅 {e(semestre)}</h3>"
-                for m in liste_matieres:
-                    html+=f'<div class="annonce"><h3>📖 {e(m)}</h3>'+"".join([f'<a href="/cours?departement={e(nom)}&parcours={e(parcours)}&semestre={e(semestre)}&matiere={e(m)}&type_doc={e(t)}">{e(t)}</a>' for t in TYPES_DOC])+"</div>"
+                for m in liste_m: html+=f'<div class="annonce"><h3>📖 {e(m)}</h3>'+"".join([f'<a href="/cours?departement={e(nom)}&parcours={e(parcours)}&semestre={e(semestre)}&matiere={e(m)}&type_doc={e(t)}">{e(t)}</a>' for t in TYPES_DOC])+"</div>"
             html+="</div>"
         return html
-    for m in matieres:
-        html+=f'<div class="annonce"><h3>📖 {e(m)}</h3>'+"".join([f'<a href="/cours?departement={e(nom)}&matiere={e(m)}&type_doc={e(t)}">{e(t)}</a>' for t in TYPES_DOC])+"</div>"
+    for m in matieres: html+=f'<div class="annonce"><h3>📖 {e(m)}</h3>'+"".join([f'<a href="/cours?departement={e(nom)}&matiere={e(m)}&type_doc={e(t)}">{e(t)}</a>' for t in TYPES_DOC])+"</div>"
     return html
 @app.route("/logement", methods=["GET","POST"])
 def logement():
@@ -365,15 +357,12 @@ def logement():
     if request.method=="POST":
         if not u: return redirect("/connexion")
         prix=int(request.form["prix"]) if request.form.get("prix","").isdigit() else 0
-        conn=base(); conn.execute("INSERT INTO logements (titre,type_logement,prix,quartier,description,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("type_logement","Chambre"),prix,request.form.get("quartier",""),request.form.get("description",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Logement reçu ! En attente de validation.</h1>"
-    maxp=request.args.get("max",""); q=request.args.get("q",""); conn=base()
-    req="SELECT * FROM logements WHERE statut='validee'"; par=[]
+        conn=base(); conn.execute("INSERT INTO logements (titre,type_logement,prix,quartier,description,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("type_logement","Chambre"),prix,request.form.get("quartier",""),request.form.get("description",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Reçu !</h1>"
+    maxp=request.args.get("max",""); q=request.args.get("q",""); req="SELECT * FROM logements WHERE statut='validee'"; par=[]
     if maxp.isdigit(): req+=" AND prix<=?"; par.append(int(maxp))
     if q: req+=" AND quartier ILIKE ?"; par.append("%"+q+"%")
-    liste=conn.execute(req+" ORDER BY prix ASC", par).fetchall(); conn.close()
-    html=style+menu()+entete("🏠 Chez Nous","logement.jpg")+'<form><p><input name="q" placeholder="Quartier, ex : Akanda"><input name="max" placeholder="Prix max, ex : 50000"><button>Filtrer</button></p></form>'
-    html+='<h2>Proposer un logement</h2><form method="post"><p><input name="titre" placeholder="Chambre, studio, colocation..." required></p><p><select name="type_logement"><option>Chambre</option><option>Studio</option><option>Colocation</option><option>Appartement</option></select><input name="prix" placeholder="Prix / mois en FCFA" required></p><p><input name="quartier" placeholder="Quartier"><input name="description" placeholder="Eau, électricité, distance UOB..."></p><p><input name="whatsapp" placeholder="WhatsApp" required></p><p><button>Publier</button></p></form>'
-    html+="<p>⚠️ Ne paie jamais avant d'avoir visité.</p>"
+    conn=base(); liste=conn.execute(req+" ORDER BY prix ASC", par).fetchall(); conn.close()
+    html=style+menu()+entete("🏠 Chez Nous","logement.jpg")+'<form><p><input name="q" placeholder="Quartier"><input name="max" placeholder="Prix max"><button>Filtrer</button></p></form><form method="post"><p><input name="titre" required></p><p><select name="type_logement"><option>Chambre</option><option>Studio</option><option>Colocation</option><option>Appartement</option></select><input name="prix" required></p><p><input name="quartier"><input name="description"></p><p><input name="whatsapp" required></p><p><button>Publier</button></p></form><p>⚠️ Ne paie jamais avant d\'avoir visité.</p>'
     for l in liste: html+=f'<div class="annonce"><h3>🏠 {e(l["titre"])}</h3><p>{e(l["type_logement"])} | 📍 {e(l["quartier"])}</p><p>{e(l["description"])}</p><p><b>{l["prix"]} FCFA / mois</b></p><a href="https://wa.me/{e(l["whatsapp"])}">💬 Contacter</a></div>'
     return html
 @app.route("/jobs", methods=["GET","POST"])
@@ -381,9 +370,9 @@ def jobs():
     u=utilisateur_connecte()
     if request.method=="POST":
         if not u: return redirect("/connexion")
-        conn=base(); conn.execute("INSERT INTO jobs (titre,type_job,description,remuneration,quartier,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("type_job","Petit boulot"),request.form.get("description",""),request.form.get("remuneration",""),request.form.get("quartier",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Reçu ! En attente de validation.</h1>"
+        conn=base(); conn.execute("INSERT INTO jobs (titre,type_job,description,remuneration,quartier,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("type_job","Petit boulot"),request.form.get("description",""),request.form.get("remuneration",""),request.form.get("quartier",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Reçu !</h1>"
     conn=base(); liste=conn.execute("SELECT * FROM jobs WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
-    html=style+menu()+entete("💼 Petits boulots","jobs.jpg")+'<h2>Proposer un boulot ou un stage</h2><form method="post"><p><input name="titre" placeholder="Ex : aide boutique le week-end" required></p><p><select name="type_job"><option>Petit boulot</option><option>Stage</option><option>Cours de soutien</option><option>Service</option></select><input name="remuneration" placeholder="Paie, ex : 5 000 FCFA/jour"></p><p><input name="quartier" placeholder="Quartier"><input name="description" placeholder="Détails, horaires..."></p><p><input name="whatsapp" placeholder="WhatsApp" required></p><p><button>Publier</button></p></form>'
+    html=style+menu()+entete("💼 Petits boulots","jobs.jpg")+'<form method="post"><p><input name="titre" required></p><p><select name="type_job"><option>Petit boulot</option><option>Stage</option><option>Cours de soutien</option><option>Service</option></select><input name="remuneration"></p><p><input name="quartier"><input name="description"></p><p><input name="whatsapp" required></p><p><button>Publier</button></p></form>'
     for j in liste: html+=f'<div class="annonce"><h3>💼 {e(j["titre"])}</h3><p>{e(j["type_job"])} | 📍 {e(j["quartier"])}</p><p>{e(j["description"])}</p><p><b>{e(j["remuneration"])}</b></p><a href="https://wa.me/{e(j["whatsapp"])}">💬 Postuler</a></div>'
     return html
 @app.route("/cours", methods=["GET","POST"])
@@ -393,29 +382,23 @@ def cours():
         if not u: return redirect("/connexion")
         f=request.files.get("fichier"); nom=""
         if f and f.filename:
-            if f.filename.rsplit(".",1)[-1].lower() not in ["pdf","doc","docx","ppt","pptx"]: return style+menu()+"<h1>❌ Seulement PDF, DOC ou PPT</h1>"
+            if f.filename.rsplit(".",1)[-1].lower() not in ["pdf","doc","docx","ppt","pptx"]: return style+menu()+"<h1>❌ PDF, DOC ou PPT seulement</h1>"
             os.makedirs("static/cours",exist_ok=True); nom=secure_filename(f.filename); f.save(os.path.join("static/cours",nom))
-        conn=base(); conn.execute("INSERT INTO cours (titre,matiere,filiere,niveau,type_doc,fichier,lien,date_depot,user_id,faculte,departement,parcours,semestre) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("matiere",""),request.form.get("departement",""),request.form.get("niveau",""),request.form.get("type_doc","Cours"),nom,request.form.get("lien",""),maintenant(),u["id"],request.form.get("faculte",""),request.form.get("departement",""),request.form.get("parcours",""),request.form.get("semestre",""))); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Cours reçu ! En attente de validation.</h1>"
-    dep=request.args.get("departement",""); mat=request.args.get("matiere",""); typ=request.args.get("type_doc",""); par_cours=request.args.get("parcours",""); sem=request.args.get("semestre","")
+        conn=base(); conn.execute("INSERT INTO cours (titre,matiere,filiere,niveau,type_doc,fichier,lien,date_depot,user_id,faculte,departement,parcours,semestre) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("matiere",""),request.form.get("departement",""),request.form.get("niveau",""),request.form.get("type_doc","Cours"),nom,request.form.get("lien",""),maintenant(),u["id"],request.form.get("faculte",""),request.form.get("departement",""),request.form.get("parcours",""),request.form.get("semestre",""))); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Cours reçu !</h1>"
+    dep=request.args.get("departement",""); mat=request.args.get("matiere",""); typ=request.args.get("type_doc",""); parc=request.args.get("parcours",""); sem=request.args.get("semestre","")
     req="SELECT * FROM cours WHERE statut='validee'"; par=[]
-    if dep: req+=" AND departement=?"; par.append(dep)
-    if mat: req+=" AND matiere=?"; par.append(mat)
-    if typ: req+=" AND type_doc=?"; par.append(typ)
-    if par_cours: req+=" AND parcours=?"; par.append(par_cours)
-    if sem: req+=" AND semestre=?"; par.append(sem)
+    for champ,val in [("departement",dep),("matiere",mat),("type_doc",typ),("parcours",parc),("semestre",sem)]:
+        if val: req+=f" AND {champ}=?"; par.append(val)
     conn=base(); liste=conn.execute(req+" ORDER BY id DESC", par).fetchall(); conn.close()
     options_fac="".join([f"<option>{e(f)}</option>" for f in DEPARTEMENTS])
     options_dep="".join([f'<optgroup label="{e(f)}">'+"".join([f"<option>{e(d)}</option>" for d in deps])+"</optgroup>" for f,deps in DEPARTEMENTS.items()])
-    toutes_matieres=sorted({m for deps in DEPARTEMENTS.values() for ms in deps.values() for m in ms} | {m for parcours in PARCOURS.values() for semestres in parcours.values() for ms in semestres.values() for m in ms})
-    datalist='<datalist id="matieres">'+"".join([f'<option value="{e(m)}">' for m in toutes_matieres])+"</datalist>"
-    tous_parcours=sorted({p for parcours in PARCOURS.values() for p in parcours})
-    datalist_parcours='<datalist id="parcours">'+"".join([f'<option value="{e(p)}">' for p in tous_parcours])+"</datalist>"
+    toutes=sorted({m for deps in DEPARTEMENTS.values() for ms in deps.values() for m in ms} | {m for p in PARCOURS.values() for s in p.values() for ms in s.values() for m in ms})
+    datalist='<datalist id="matieres">'+"".join([f'<option value="{e(m)}">' for m in toutes])+"</datalist>"
     options_sem="".join([f'<option{" selected" if s==sem else ""}>{s}</option>' for s in SEMESTRES])
     html=style+menu()+entete("📚 Cours","cours.jpg")
-    if dep or mat or typ: html+=f"<h2>{e(dep)} {('› '+str(e(par_cours))) if par_cours else ''} {('› '+str(e(sem))) if sem else ''} {('› '+str(e(mat))) if mat else ''} {('› '+str(e(typ))) if typ else ''}</h2><a href='/departements'>🎓 Tous les départements</a>"
-    html+=f'<h2>Partager un document</h2><form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Titre du document" required></p><p><select name="faculte">{options_fac}</select></p><p><select name="departement">{options_dep}</select></p><p><input name="parcours" list="parcours" placeholder="Parcours, ex : Parcours professionnel" value="{e(par_cours)}">{datalist_parcours}</p><p><select name="semestre">{options_sem}</select></p><p><input name="matiere" list="matieres" placeholder="Matière, ex : Cartographie générale" value="{e(mat)}">{datalist}</p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc">'+"".join([f"<option>{t}</option>" for t in TYPES_DOC])+'</select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
-    if not liste: html+="<p>Aucun document ici pour le moment. Sois le premier à partager !</p>"
-    for c in liste: html+=f'<div class="annonce"><h3>📚 {e(c["titre"])}</h3><p>{e(c["faculte"])} | {e(c["departement"])} | {e(c["parcours"])}</p><p>{e(c["semestre"])} | {e(c["matiere"])} | {e(c["type_doc"])} | ⬇️ {c["telechargements"]}</p><a href="/cours/telecharger/{c["id"]}">⬇️ Télécharger</a></div>'
+    html+=f'<form method="post" enctype="multipart/form-data"><p><input name="titre" required></p><p><select name="faculte">{options_fac}</select></p><p><select name="departement">{options_dep}</select></p><p><input name="parcours" placeholder="Parcours" value="{e(parc)}"></p><p><select name="semestre">{options_sem}</select></p><p><input name="matiere" list="matieres" value="{e(mat)}">{datalist}</p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc">'+"".join([f"<option>{t}</option>" for t in TYPES_DOC])+'</select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
+    if not liste: html+="<p>Aucun document ici pour le moment.</p>"
+    for c in liste: html+=f'<div class="annonce"><h3>📚 {e(c["titre"])}</h3><p>{e(c["departement"])} | {e(c["semestre"])} | {e(c["matiere"])} | {e(c["type_doc"])}</p><a href="/cours/telecharger/{c["id"]}">⬇️ Télécharger</a></div>'
     return html
 @app.route("/cours/telecharger/<int:id>")
 def telecharger_cours(id):
@@ -432,8 +415,8 @@ def impression():
         if not u: return redirect("/connexion")
         conn=base(); conn.execute("INSERT INTO impressions (quartier,prix_page,couleur,details,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?,?)", (request.form["quartier"],request.form["prix_page"],request.form.get("couleur",""),request.form.get("details",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Reçu !</h1>"
     conn=base(); liste=conn.execute("SELECT * FROM impressions WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
-    html=style+menu()+entete("🖨️ Impression","jobs.jpg")+'<form method="post"><p><input name="quartier" placeholder="Quartier" required></p><p><input name="prix_page" placeholder="Prix par page" required></p><p><select name="couleur"><option>Noir et blanc</option><option>Couleur</option></select></p><p><input name="details" placeholder="Détails"></p><p><input name="whatsapp" placeholder="WhatsApp" required></p><p><button>Publier</button></p></form>'
-    for i in liste: html+=f'<div class="annonce"><h3>🖨️ {e(i["quartier"])} - {e(i["prix_page"])} FCFA/page</h3><p>{e(i["details"])}</p><a href="https://wa.me/{e(i["whatsapp"])}">💬 Contacter</a></div>'
+    html=style+menu()+entete("🖨️ Impression","jobs.jpg")+'<form method="post"><p><input name="quartier" required></p><p><input name="prix_page" required></p><p><select name="couleur"><option>Noir et blanc</option><option>Couleur</option></select></p><p><input name="details"></p><p><input name="whatsapp" required></p><p><button>Publier</button></p></form>'
+    for i in liste: html+=f'<div class="annonce"><h3>🖨️ {e(i["quartier"])} - {e(i["prix_page"])} FCFA/page</h3><p>{e(i["details"])}</p><a href="https://wa.me/{e(i["whatsapp"])}">💬</a></div>'
     return html
 @app.route("/resto-cnou", methods=["GET","POST"])
 def resto_cnou():
@@ -448,14 +431,12 @@ def resto_cnou():
     html=style+menu()+entete("🍽️ Resto CNOU","resto.jpg")
     if session.get("admin"):
         auj=datetime.now().strftime("%Y-%m-%d")
-        html+=f'<h2>👩‍🍳 Publier un plat</h2><form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Plat" required></p><p><input name="description" placeholder="Détails"></p><p><input name="prix" placeholder="Prix"></p><p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select><input type="date" name="date_menu" value="{auj}"></p><p><input type="file" name="photo" accept="image/*"></p><p><button>Publier</button></p></form>'
-    else: html+='<p><a href="/admin">🔐 Espace CNOU</a></p>'
+        html+=f'<form method="post" enctype="multipart/form-data"><p><input name="titre" required></p><p><input name="description"></p><p><input name="prix"></p><p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select><input type="date" name="date_menu" value="{auj}"></p><p><input type="file" name="photo" accept="image/*"></p><p><button>Publier</button></p></form>'
     for m in menus: html+=f'<div class="annonce">{"<img src=/static/uploads/"+str(e(m["photo"]))+">" if m["photo"] else ""}<h3>🍽️ {e(m["titre"])}</h3><p>{e(m["moment"])} | {e(m["date_menu"])}</p><p>{e(m["description"])}</p><p><b>{e(m["prix"])} FCFA</b></p></div>'
     return html
 @app.route("/resto-cnou/supprimer/<int:id>")
 def supprimer_menu_cnou(id):
-    if session.get("admin"):
-        conn=base(); conn.execute("DELETE FROM menus_cnou WHERE id=?", (id,)); conn.commit(); conn.close()
+    if session.get("admin"): conn=base(); conn.execute("DELETE FROM menus_cnou WHERE id=?", (id,)); conn.commit(); conn.close()
     return redirect("/admin" if request.args.get("retour")=="admin" else "/resto-cnou")
 @app.route("/annonce/<int:id>", methods=["GET","POST"])
 def annonce(id):
@@ -469,24 +450,22 @@ def annonce(id):
     if u: html+='<form method="post"><p><input name="texte" required></p><p><button>Commenter</button></p></form>'
     for c in com: html+=f'<p><b>{e(c["nom"])}</b> : {e(c["texte"])}</p>'
     return html+"</div>"
-@app.route("/noter/<int:id>", methods=["POST"])
-def noter(id): return redirect(f"/annonce/{id}")
 @app.route("/favori/<int:id>")
 def favori(id):
     f=session.get("favoris",[]); f.remove(id) if id in f else f.append(id); session["favoris"]=f; return redirect("/favoris")
 @app.route("/favoris")
 def favoris():
-    html=style+menu()+"<h1>❤️ Favoris</h1>"; conn=base(); cartes=""
+    conn=base(); cartes=""
     for id in session.get("favoris",[]):
         a=conn.execute("SELECT * FROM annonces WHERE id=? AND statut='validee'", (id,)).fetchone()
         if a: cartes+=carte_annonce(a)
-    conn.close(); return html+'<div class="grille">'+cartes+'</div>'
+    conn.close(); return style+menu()+"<h1>❤️ Favoris</h1>"+'<div class="grille">'+cartes+'</div>'
 @app.route("/signaler/<int:id>")
 def signaler(id):
     conn=base(); conn.execute("UPDATE annonces SET signalements=signalements+1 WHERE id=?", (id,)); conn.commit(); conn.close(); return style+menu()+"<h1>🚨 Signalée</h1>"
 def formulaire_annonce(a=None,whatsapp=""):
     v=lambda c: e(a[c]) if a else ""
-    return f'<form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Produit" value="{v("titre")}" required></p><p><select name="categorie">'+"".join([f"<option>{c}</option>" for c in CATEGORIES])+'</select><select name="type_offre"><option>Vente</option><option>Location</option><option>Troc</option></select></p><p><input name="description" placeholder="Description" value="{v("description")}"></p><p><input name="prix" placeholder="Prix" value="{v("prix")}" required></p><p><input name="echange" placeholder="Échange" value="{v("echange")}"></p><p><input name="quartier" placeholder="Quartier" value="{v("quartier")}"></p><p><input name="whatsapp" placeholder="WhatsApp" value="{v("whatsapp") or e(whatsapp)}" required></p><p><input type="file" name="photos" accept="image/*" multiple></p><p><button>Enregistrer</button></p></form>'
+    return f'<form method="post" enctype="multipart/form-data"><p><input name="titre" value="{v("titre")}" required></p><p><select name="categorie">'+"".join([f"<option>{c}</option>" for c in CATEGORIES])+'</select><select name="type_offre"><option>Vente</option><option>Location</option><option>Troc</option></select></p><p><input name="description" value="{v("description")}"></p><p><input name="prix" value="{v("prix")}" required></p><p><input name="quartier" value="{v("quartier")}"></p><p><input name="whatsapp" value="{v("whatsapp") or e(whatsapp)}" required></p><p><input type="file" name="photos" accept="image/*" multiple></p><p><button>Enregistrer</button></p></form>'
 def sauver_photos(aid):
     fichiers=[f for f in request.files.getlist("photos") if f and f.filename and f.filename.rsplit(".",1)[-1].lower() in ["jpg","jpeg","png","webp"]]
     if not fichiers: return ""
@@ -499,8 +478,8 @@ def publier():
     u=utilisateur_connecte()
     if not u: return redirect("/connexion")
     if request.method=="POST":
-        exp=(datetime.now()+timedelta(days=DUREE_ANNONCE_JOURS)).isoformat(); conn=base()
-        cur=conn.execute("INSERT INTO annonces (titre,description,prix,quartier,whatsapp,photo,date_depot,categorie,type_offre,echange,user_id,date_expiration) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],"",maintenant(),request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),request.form.get("echange",""),u["id"],exp)); num=cur.fetchone()["id"]; conn.commit(); conn.close(); prem=sauver_photos(num)
+        exp=(datetime.now()+timedelta(days=30)).isoformat(); conn=base()
+        cur=conn.execute("INSERT INTO annonces (titre,description,prix,quartier,whatsapp,photo,date_depot,categorie,type_offre,user_id,date_expiration) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],"",maintenant(),request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),u["id"],exp)); num=cur.fetchone()["id"]; conn.commit(); conn.close(); prem=sauver_photos(num)
         if prem: conn=base(); conn.execute("UPDATE annonces SET photo=? WHERE id=?", (prem,num)); conn.commit(); conn.close()
         return style+menu()+f"<h1>✅ Annonce reçue ! N° {num}</h1>"
     return style+menu()+"<h1>➕ Publier</h1>"+formulaire_annonce(whatsapp=u["whatsapp"])
@@ -517,7 +496,7 @@ def modifier(id):
     conn=base(); a=conn.execute("SELECT * FROM annonces WHERE id=? AND user_id=?", (id,u["id"])).fetchone()
     if not a: conn.close(); return style+menu()+"<h1>⛔</h1>"
     if request.method=="POST":
-        conn.execute("UPDATE annonces SET titre=?,description=?,prix=?,quartier=?,whatsapp=?,categorie=?,type_offre=?,echange=?,statut='en_attente' WHERE id=?", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),request.form.get("echange",""),id)); conn.commit(); conn.close(); return style+menu()+"<h1>✏️ Modifiée</h1>"
+        conn.execute("UPDATE annonces SET titre=?,description=?,prix=?,quartier=?,whatsapp=?,categorie=?,type_offre=?,statut='en_attente' WHERE id=?", (request.form["titre"],request.form.get("description",""),request.form["prix"],request.form.get("quartier",""),request.form["whatsapp"],request.form.get("categorie","Autre"),request.form.get("type_offre","Vente"),id)); conn.commit(); conn.close(); return style+menu()+"<h1>✏️ Modifiée</h1>"
     conn.close(); return style+menu()+"<h1>✏️ Modifier</h1>"+formulaire_annonce(a)
 @app.route("/supprimer/<int:id>")
 def supprimer_mienne(id):
@@ -529,11 +508,6 @@ def republier(id):
     u=utilisateur_connecte()
     if not u: return redirect("/connexion")
     conn=base(); conn.execute("UPDATE annonces SET statut='en_attente' WHERE id=? AND user_id=?", (id,u["id"])); conn.commit(); conn.close(); return redirect("/mes-annonces")
-@app.route("/demander-epingle/<int:id>")
-def demander_epingle(id):
-    u=utilisateur_connecte()
-    if not u: return redirect("/connexion")
-    conn=base(); conn.execute("UPDATE annonces SET demande_epingle=1 WHERE id=? AND user_id=?", (id,u["id"])); conn.commit(); conn.close(); return style+menu()+"<h1>📌 Demande envoyée</h1>"
 @app.route("/je-cherche", methods=["GET","POST"])
 def je_cherche():
     u=utilisateur_connecte()
@@ -558,75 +532,52 @@ def covoiturage():
         conn=base(); conn.execute("INSERT INTO trajets (depart,arrivee,heure,prix,whatsapp,date_depot,user_id) VALUES (?,?,?,?,?,?,?)", (request.form["depart"],request.form["arrivee"],request.form.get("heure",""),request.form.get("prix",""),request.form["whatsapp"],maintenant(),u["id"])); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Reçu</h1>"
     conn=base(); t=conn.execute("SELECT * FROM trajets WHERE statut='validee' ORDER BY id DESC").fetchall(); conn.close()
     return style+menu()+entete("🚗 Covoiturage","covoiturage.jpg")+'<form method="post"><p><input name="depart" required></p><p><input name="arrivee" required></p><p><input name="heure"></p><p><input name="prix"></p><p><input name="whatsapp" required></p><p><button>Proposer</button></p></form>'+"".join([f'<div class="annonce"><h3>🚗 {e(x["depart"])} → {e(x["arrivee"])}</h3><p>{e(x["heure"])} | {e(x["prix"])} FCFA</p><a href="https://wa.me/{e(x["whatsapp"])}">💬</a></div>' for x in t])
-@app.route("/suivi", methods=["GET","POST"])
-def suivi():
-    html=style+menu()+"<h1>🔎 Suivi</h1>"+'<form method="post"><p><input name="numero" required></p><p><button>Vérifier</button></p></form>'
-    if request.method=="POST":
-        if not request.form["numero"].isdigit(): return html+"<p>Introuvable</p>"
-        conn=base(); a=conn.execute("SELECT * FROM annonces WHERE id=?", (int(request.form["numero"]),)).fetchone(); conn.close()
-        html+=f'<p>{e(a["titre"])} : {e(a["statut"])}</p>' if a else "<p>Introuvable</p>"
-    return html
 @app.route("/admin", methods=["GET","POST"])
 def admin():
     if request.method=="POST" and "mot_de_passe" in request.form:
         if request.form["mot_de_passe"]==MOT_DE_PASSE_ADMIN: session["admin"]=True; return redirect("/admin")
         return style+menu()+"<h1>❌ Incorrect</h1>"
-    if not session.get("admin"): return style+menu()+'<h1>🔐 Espace admin</h1><form method="post"><p><input type="password" name="mot_de_passe" required></p><p><button>Entrer</button></p></form>'
+    if not session.get("admin"): return style+menu()+'<h1>🔐 Admin</h1><form method="post"><p><input type="password" name="mot_de_passe" required></p><p><button>Entrer</button></p></form>'
     if request.method=="POST" and "pub_titre" in request.form:
         conn=base(); conn.execute("INSERT INTO pubs (titre,texte,whatsapp) VALUES (?,?,?)", (request.form["pub_titre"],request.form.get("pub_texte",""),request.form.get("pub_whatsapp",""))); conn.commit(); conn.close(); return redirect("/admin")
     expirer_annonces(); conn=base()
-    html=style+menu()+"<h1>🗂 Tableau de bord admin</h1>"+'<a href="/admin/deconnexion">Se déconnecter admin</a><a href="/infos">📢 Publier une info officielle</a><a href="/urgence">🚨 Gérer les urgences</a><a href="/campus">🗺️ Voir la carte campus</a><a href="/fil">💬 Voir le Fil</a>'
-    aujourd_hui=datetime.now().strftime("%Y-%m-%d")
-    html+="<h2>🍽️ Resto CNOU : publier un menu</h2>"
-    html+=f'<form method="post" action="/resto-cnou" enctype="multipart/form-data"><input type="hidden" name="retour" value="admin"><p><input name="titre" placeholder="Plat" required></p><p><input name="description" placeholder="Détails"></p><p><input name="prix" placeholder="Prix"></p><p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select><input type="date" name="date_menu" value="{aujourd_hui}"></p><p>📸 <input type="file" name="photo" accept="image/*"></p><p><button>Publier le menu CNOU</button></p></form>'
-    for m in conn.execute("SELECT * FROM menus_cnou ORDER BY date_menu DESC, id DESC").fetchall(): html+=f'<div class="annonce"><p>🍽️ {e(m["titre"])} | {e(m["moment"])} | {e(m["date_menu"])} | {e(m["prix"])} FCFA</p><a href="/resto-cnou/supprimer/{m["id"]}?retour=admin">🗑 Supprimer</a></div>'
-    html+='<h2>📢 Publicités</h2><form method="post"><p><input name="pub_titre" required></p><p><input name="pub_texte"></p><p><input name="pub_whatsapp"></p><p><button>Ajouter la pub</button></p></form>'
+    html=style+menu()+"<h1>🗂 Admin Mon UOB</h1>"+'<a href="/admin/deconnexion">Déconnexion admin</a><a href="/infos">📢 Info officielle</a><a href="/urgence">🚨 Urgences</a><a href="/fil">💬 Fil</a><a href="/services">🛎️ Services</a>'
+    auj=datetime.now().strftime("%Y-%m-%d")
+    html+=f'<h2>🍽️ Menu CNOU</h2><form method="post" action="/resto-cnou" enctype="multipart/form-data"><input type="hidden" name="retour" value="admin"><p><input name="titre" required></p><p><input name="description"></p><p><input name="prix"></p><p><select name="moment"><option>Midi</option><option>Soir</option><option>Toute la journée</option><option>📢 Annonce CNOU</option></select><input type="date" name="date_menu" value="{auj}"></p><p><input type="file" name="photo" accept="image/*"></p><p><button>Publier le menu</button></p></form>'
+    for m in conn.execute("SELECT * FROM menus_cnou ORDER BY id DESC").fetchall(): html+=f'<div class="annonce"><p>🍽️ {e(m["titre"])} | {e(m["date_menu"])}</p><a href="/resto-cnou/supprimer/{m["id"]}?retour=admin">🗑</a></div>'
+    html+='<h2>📢 Pubs</h2><form method="post"><p><input name="pub_titre" required></p><p><input name="pub_texte"></p><p><input name="pub_whatsapp"></p><p><button>Ajouter</button></p></form>'
     for p in conn.execute("SELECT * FROM pubs ORDER BY id DESC").fetchall(): html+=f'<div class="annonce"><p>📢 {e(p["titre"])}</p><a href="/admin/pub/supprimer/{p["id"]}">🗑</a></div>'
-    html+="<h2>🔑 Codes oubliés</h2>"+"".join([f'<div class="annonce"><p>{e(r["numero_etudiant"])} | <b>{e(r["code"])}</b></p></div>' for r in conn.execute("SELECT * FROM resets ORDER BY id DESC").fetchall()])
-    html+="<h2>👥 Étudiants inscrits</h2>"+"".join([f'<div class="annonce"><p>{e(u["nom"])} | {e(u["numero_etudiant"])} | {e(u["whatsapp"])}</p></div>' for u in conn.execute("SELECT * FROM utilisateurs ORDER BY id DESC").fetchall()])
+    html+="<h2>🔑 Codes</h2>"+"".join([f'<div class="annonce"><p>{e(r["numero_etudiant"])} | <b>{e(r["code"])}</b></p></div>' for r in conn.execute("SELECT * FROM resets ORDER BY id DESC").fetchall()])
+    html+="<h2>👥 Étudiants</h2>"+"".join([f'<div class="annonce"><p>{e(u["nom"])} | {e(u["numero_etudiant"])} | {e(u["whatsapp"])}</p></div>' for u in conn.execute("SELECT * FROM utilisateurs ORDER BY id DESC").fetchall()])
     html+="<h2>🛒 Annonces</h2>"+"".join([afficher(a,admin=True) for a in conn.execute("SELECT * FROM annonces ORDER BY id DESC").fetchall()])
-    for titre,table in [("💬 Fil du campus","posts"),("🗺️ Lieux campus","lieux"),("🏠 Logement","logements"),("💼 Jobs","jobs"),("📚 Cours","cours"),("🖨️ Impression","impressions"),("🔎 Demandes","demandes"),("🎒 Perdus","perdus"),("🚗 Covoiturage","trajets")]:
+    for titre,table in [("💬 Fil","posts"),("🛎️ Services","services"),("🗺️ Lieux","lieux"),("🏠 Logement","logements"),("💼 Jobs","jobs"),("📚 Cours","cours"),("🖨️ Impression","impressions"),("🔎 Demandes","demandes"),("🎒 Perdus","perdus"),("🚗 Covoiturage","trajets")]:
         html+=f"<h2>{titre}</h2>"
-        for x in conn.execute(f"SELECT * FROM {table} ORDER BY id DESC").fetchall(): html+=f'<div class="annonce"><p>{e(dict(x))}</p><a href="/admin/{table}/valider/{x["id"]}">✅</a><a href="/admin/{table}/rejeter/{x["id"]}">❌</a><a href="/admin/{table}/supprimer/{x["id"]}">🗑</a></div>'
+        for x in conn.execute(f"SELECT * FROM {table} ORDER BY id DESC").fetchall(): html+=f'<div class="annonce"><p>{e(dict(x))}</p><a href="/admin/{table}/valider/{x["id"]}">✅ Valider</a><a href="/admin/{table}/rejeter/{x["id"]}">❌ Rejeter</a><a href="/admin/{table}/supprimer/{x["id"]}">🗑</a></div>'
     conn.close(); return html
 @app.route("/admin/pub/supprimer/<int:id>")
 def admin_supprimer_pub(id):
     if session.get("admin"): conn=base(); conn.execute("DELETE FROM pubs WHERE id=?", (id,)); conn.commit(); conn.close()
     return redirect("/admin")
-@app.route("/admin/commentaire/supprimer/<int:id>")
-def admin_supprimer_commentaire(id):
-    if session.get("admin"): conn=base(); conn.execute("DELETE FROM commentaires WHERE id=?", (id,)); conn.commit(); conn.close()
-    return redirect("/admin")
 @app.route("/admin/epingler/<int:id>")
 def admin_epingler(id):
     if not session.get("admin"): return redirect("/admin")
-    conn=base(); conn.execute("UPDATE annonces SET epingle_jusqua=?,demande_epingle=0 WHERE id=?", ((datetime.now()+timedelta(days=7)).isoformat(),id)); conn.commit(); conn.close(); return redirect("/admin")
+    conn=base(); conn.execute("UPDATE annonces SET epingle_jusqua=? WHERE id=?", ((datetime.now()+timedelta(days=7)).isoformat(),id)); conn.commit(); conn.close(); return redirect("/admin")
 @app.route("/admin/<table>/<action>/<int:id>")
 def admin_action(table,action,id):
-    if not session.get("admin") or table not in ["annonces","demandes","perdus","trajets","cours","impressions","logements","jobs","lieux","posts"]: return redirect("/admin")
+    if not session.get("admin") or table not in ["annonces","demandes","perdus","trajets","cours","impressions","logements","jobs","lieux","posts","services"]: return redirect("/admin")
     conn=base(); ligne=conn.execute(f"SELECT * FROM {table} WHERE id=?", (id,)).fetchone()
     if action=="supprimer": conn.execute(f"DELETE FROM {table} WHERE id=?", (id,))
     elif action in ["valider","rejeter"]: conn.execute(f"UPDATE {table} SET statut=? WHERE id=?", ("validee" if action=="valider" else "rejetee",id))
     conn.commit(); conn.close()
     if ligne and action in ["valider","rejeter"] and "user_id" in ligne: notifier(ligne["user_id"], f"📩 Ta publication a été {'validée' if action=='valider' else 'rejetée'}")
     return redirect("/admin")
-@app.route("/admin/verifier/<int:id>")
-def verifier(id):
-    if not session.get("admin"): return redirect("/admin")
-    conn=base(); a=conn.execute("SELECT whatsapp FROM annonces WHERE id=?", (id,)).fetchone()
-    if a: conn.execute("UPDATE annonces SET verifie=1 WHERE whatsapp=?", (a["whatsapp"],)); conn.commit()
-    conn.close(); return redirect("/admin")
 @app.route("/admin/deconnexion")
 def deconnexion_admin(): session.pop("admin",None); return redirect("/")
 @app.route("/regles")
-def regles(): return style+menu()+"<h1>📜 Règles</h1><div class='annonce'><p>Réservé aux étudiants. Interdit : armes, drogues, faux documents, produits volés, insultes sur le Fil. Ne paie jamais à l'avance, retrouve-toi dans un lieu public du campus. Pour un logement, visite toujours avant de payer.</p></div>"
+def regles(): return style+menu()+"<h1>📜 Règles</h1><div class='annonce'><p>Réservé aux étudiants. Interdit : armes, drogues, faux documents, produits volés. Ne paie jamais à l'avance. Pour un logement, visite avant de payer.</p></div>"
 @app.route("/a-propos")
-def a_propos(): return style+menu()+"<h1>À propos</h1><p><b>Mon UOB</b> : tout ton campus, dans ta poche. Fil du campus, infos officielles, départements et cours, carte du campus, annonces, logement, petits boulots, resto U, covoiturage, urgences.</p><p>Initiative étudiante indépendante, non affiliée à l'UOB ni au CNOU.</p>"
+def a_propos(): return style+menu()+"<h1>Mon UOB</h1><p>Tout ton campus, dans ta poche : fil du campus, services, annonces, infos officielles, cours par département, carte, logement, jobs, resto U, covoiturage.</p><p>Initiative étudiante indépendante, non affiliée à l'UOB ni au CNOU.</p>"
 @app.route("/contact")
 def contact(): return style+menu()+'<h1>Contact</h1><a href="https://wa.me/24162864028">💬 WhatsApp admin</a>'
-@app.route("/robots.txt")
-def robots(): return Response("User-agent: *\nAllow: /", mimetype="text/plain")
-@app.route("/sitemap.xml")
-def sitemap(): return Response('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://uob-market-1.onrender.com/</loc></url><url><loc>https://uob-market-1.onrender.com/fil</loc></url><url><loc>https://uob-market-1.onrender.com/infos</loc></url><url><loc>https://uob-market-1.onrender.com/departements</loc></url><url><loc>https://uob-market-1.onrender.com/campus</loc></url><url><loc>https://uob-market-1.onrender.com/urgence</loc></url><url><loc>https://uob-market-1.onrender.com/logement</loc></url><url><loc>https://uob-market-1.onrender.com/jobs</loc></url><url><loc>https://uob-market-1.onrender.com/cours</loc></url></urlset>', mimetype="application/xml")
 if __name__=="__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT",5001)), debug=False)
