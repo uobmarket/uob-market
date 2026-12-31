@@ -45,6 +45,12 @@ DEPARTEMENTS = {
 "Informatique": ["Algorithmique","Programmation Python","Bases de données","Réseaux","Systèmes d'exploitation","Développement web"],
 "Géologie": ["Géologie générale","Minéralogie","Pétrologie","Géologie structurale","Hydrogéologie","Géophysique"]}}
 TYPES_DOC = ["Cours","TP","TD","Exercice corrigé","Ancien sujet","Résumé"]
+PARCOURS = {"Géographie": {
+"Parcours fondamental": {},
+"Parcours professionnel - Géotechnologie appliquée au développement et à l'environnement durable": {
+"L1 - Semestre 1": ["Bases de données (BDD)","Géotraitement","Cartographie générale","Initiation à l'informatique","Initiation à la programmation"],
+"L1 - Semestre 2": ["Mathématiques appliquées","Physique appliquée","Statistiques descriptives","Cartographie thématique","Initiation à RStudio"]}}}
+SEMESTRES = ["L1 - Semestre 1","L1 - Semestre 2","L2 - Semestre 3","L2 - Semestre 4","L3 - Semestre 5","L3 - Semestre 6","M1 - Semestre 7","M1 - Semestre 8","M2 - Semestre 9","M2 - Semestre 10"]
 class Base:
     def __init__(self):
         self.conn = psycopg2.connect(os.environ["DATABASE_URL"], cursor_factory=RealDictCursor)
@@ -73,6 +79,8 @@ def init_base():
     conn.execute("CREATE TABLE IF NOT EXISTS cours (id SERIAL PRIMARY KEY, titre TEXT, matiere TEXT, filiere TEXT, niveau TEXT, type_doc TEXT, fichier TEXT, lien TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER, telechargements INTEGER DEFAULT 0)")
     conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS faculte TEXT DEFAULT ''")
     conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS departement TEXT DEFAULT ''")
+    conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS parcours TEXT DEFAULT ''")
+    conn.execute("ALTER TABLE cours ADD COLUMN IF NOT EXISTS semestre TEXT DEFAULT ''")
     conn.execute("CREATE TABLE IF NOT EXISTS impressions (id SERIAL PRIMARY KEY, quartier TEXT, prix_page TEXT, couleur TEXT, details TEXT, whatsapp TEXT, statut TEXT DEFAULT 'en_attente', date_depot TEXT, user_id INTEGER)")
     conn.execute("CREATE TABLE IF NOT EXISTS menus_cnou (id SERIAL PRIMARY KEY, titre TEXT, description TEXT, prix TEXT, moment TEXT, date_menu TEXT, photo TEXT, date_depot TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS infos (id SERIAL PRIMARY KEY, titre TEXT, categorie TEXT, texte TEXT, date_limite TEXT, lien TEXT, date_depot TEXT)")
@@ -227,7 +235,7 @@ def supprimer_info(id):
     return redirect("/infos")
 @app.route("/departements")
 def departements():
-    html=style+menu()+"<h1>🎓 Départements de l'UOB</h1><p class='slogan'>Choisis ta faculté, ton département, ta matière : cours, TP et exercices corrigés.</p>"
+    html=style+menu()+"<h1>🎓 Départements de l'UOB</h1><p class='slogan'>Choisis ta faculté, ton département, ton parcours, ton semestre, ta matière : cours, TP et exercices corrigés.</p>"
     for faculte,deps in DEPARTEMENTS.items():
         html+=f'<div class="annonce"><h3>🏛️ {e(faculte)}</h3>'+"".join([f'<a href="/departement/{e(dep)}">{e(dep)}</a>' for dep in deps])+"</div>"
     return html
@@ -238,6 +246,16 @@ def departement(nom):
         if nom in deps: faculte_trouvee=faculte; matieres=deps[nom]
     if not matieres: return style+menu()+"<h1>Département introuvable</h1><a href='/departements'>Voir tous les départements</a>"
     html=style+menu()+f"<h1>🎓 {e(nom)}</h1><p class='slogan'>{e(faculte_trouvee)}</p>"
+    if nom in PARCOURS:
+        for parcours,semestres in PARCOURS[nom].items():
+            html+=f'<div class="annonce"><h3>🛤️ {e(parcours)}</h3>'
+            if not semestres: html+="<p>Matières bientôt ajoutées, semestre par semestre.</p>"
+            for semestre,liste_matieres in semestres.items():
+                html+=f"<h3>📅 {e(semestre)}</h3>"
+                for m in liste_matieres:
+                    html+=f'<div class="annonce"><h3>📖 {e(m)}</h3>'+"".join([f'<a href="/cours?departement={e(nom)}&parcours={e(parcours)}&semestre={e(semestre)}&matiere={e(m)}&type_doc={e(t)}">{e(t)}</a>' for t in TYPES_DOC])+"</div>"
+            html+="</div>"
+        return html
     for m in matieres:
         html+=f'<div class="annonce"><h3>📖 {e(m)}</h3>'+"".join([f'<a href="/cours?departement={e(nom)}&matiere={e(m)}&type_doc={e(t)}">{e(t)}</a>' for t in TYPES_DOC])+"</div>"
     return html
@@ -277,22 +295,27 @@ def cours():
         if f and f.filename:
             if f.filename.rsplit(".",1)[-1].lower() not in ["pdf","doc","docx","ppt","pptx"]: return style+menu()+"<h1>❌ Seulement PDF, DOC ou PPT</h1>"
             os.makedirs("static/cours",exist_ok=True); nom=secure_filename(f.filename); f.save(os.path.join("static/cours",nom))
-        conn=base(); conn.execute("INSERT INTO cours (titre,matiere,filiere,niveau,type_doc,fichier,lien,date_depot,user_id,faculte,departement) VALUES (?,?,?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("matiere",""),request.form.get("departement",""),request.form.get("niveau",""),request.form.get("type_doc","Cours"),nom,request.form.get("lien",""),maintenant(),u["id"],request.form.get("faculte",""),request.form.get("departement",""))); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Cours reçu ! En attente de validation.</h1>"
-    dep=request.args.get("departement",""); mat=request.args.get("matiere",""); typ=request.args.get("type_doc","")
+        conn=base(); conn.execute("INSERT INTO cours (titre,matiere,filiere,niveau,type_doc,fichier,lien,date_depot,user_id,faculte,departement,parcours,semestre) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("matiere",""),request.form.get("departement",""),request.form.get("niveau",""),request.form.get("type_doc","Cours"),nom,request.form.get("lien",""),maintenant(),u["id"],request.form.get("faculte",""),request.form.get("departement",""),request.form.get("parcours",""),request.form.get("semestre",""))); conn.commit(); conn.close(); return style+menu()+"<h1>✅ Cours reçu ! En attente de validation.</h1>"
+    dep=request.args.get("departement",""); mat=request.args.get("matiere",""); typ=request.args.get("type_doc",""); par_cours=request.args.get("parcours",""); sem=request.args.get("semestre","")
     req="SELECT * FROM cours WHERE statut='validee'"; par=[]
     if dep: req+=" AND departement=?"; par.append(dep)
     if mat: req+=" AND matiere=?"; par.append(mat)
     if typ: req+=" AND type_doc=?"; par.append(typ)
+    if par_cours: req+=" AND parcours=?"; par.append(par_cours)
+    if sem: req+=" AND semestre=?"; par.append(sem)
     conn=base(); liste=conn.execute(req+" ORDER BY id DESC", par).fetchall(); conn.close()
     options_fac="".join([f"<option>{e(f)}</option>" for f in DEPARTEMENTS])
     options_dep="".join([f'<optgroup label="{e(f)}">'+"".join([f"<option>{e(d)}</option>" for d in deps])+"</optgroup>" for f,deps in DEPARTEMENTS.items()])
-    toutes_matieres=sorted({m for deps in DEPARTEMENTS.values() for ms in deps.values() for m in ms})
+    toutes_matieres=sorted({m for deps in DEPARTEMENTS.values() for ms in deps.values() for m in ms} | {m for parcours in PARCOURS.values() for semestres in parcours.values() for ms in semestres.values() for m in ms})
     datalist='<datalist id="matieres">'+"".join([f'<option value="{e(m)}">' for m in toutes_matieres])+"</datalist>"
+    tous_parcours=sorted({p for parcours in PARCOURS.values() for p in parcours})
+    datalist_parcours='<datalist id="parcours">'+"".join([f'<option value="{e(p)}">' for p in tous_parcours])+"</datalist>"
+    options_sem="".join([f'<option{" selected" if s==sem else ""}>{s}</option>' for s in SEMESTRES])
     html=style+menu()+entete("📚 Cours","cours.jpg")
-    if dep or mat or typ: html+=f"<h2>{e(dep)} {('› '+e(mat)) if mat else ''} {('› '+e(typ)) if typ else ''}</h2><a href='/departements'>🎓 Tous les départements</a>"
-    html+=f'<h2>Partager un document</h2><form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Titre du document" required></p><p><select name="faculte">{options_fac}</select></p><p><select name="departement">{options_dep}</select></p><p><input name="matiere" list="matieres" placeholder="Matière, ex : Géographie urbaine" value="{e(mat)}">{datalist}</p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc">'+"".join([f"<option>{t}</option>" for t in TYPES_DOC])+'</select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
+    if dep or mat or typ: html+=f"<h2>{e(dep)} {('› '+e(par_cours)) if par_cours else ''} {('› '+e(sem)) if sem else ''} {('› '+e(mat)) if mat else ''} {('› '+e(typ)) if typ else ''}</h2><a href='/departements'>🎓 Tous les départements</a>"
+    html+=f'<h2>Partager un document</h2><form method="post" enctype="multipart/form-data"><p><input name="titre" placeholder="Titre du document" required></p><p><select name="faculte">{options_fac}</select></p><p><select name="departement">{options_dep}</select></p><p><input name="parcours" list="parcours" placeholder="Parcours, ex : Parcours professionnel" value="{e(par_cours)}">{datalist_parcours}</p><p><select name="semestre">{options_sem}</select></p><p><input name="matiere" list="matieres" placeholder="Matière, ex : Cartographie générale" value="{e(mat)}">{datalist}</p><p><select name="niveau"><option>L1</option><option>L2</option><option>L3</option><option>M1</option><option>M2</option></select><select name="type_doc">'+"".join([f"<option>{t}</option>" for t in TYPES_DOC])+'</select></p><p><input type="file" name="fichier"></p><p><input name="lien" placeholder="Lien Drive"></p><p><button>Partager</button></p></form>'
     if not liste: html+="<p>Aucun document ici pour le moment. Sois le premier à partager !</p>"
-    for c in liste: html+=f'<div class="annonce"><h3>📚 {e(c["titre"])}</h3><p>{e(c["faculte"])} | {e(c["departement"])} | {e(c["matiere"])}</p><p>{e(c["type_doc"])} | {e(c["niveau"])} | ⬇️ {c["telechargements"]}</p><a href="/cours/telecharger/{c["id"]}">⬇️ Télécharger</a></div>'
+    for c in liste: html+=f'<div class="annonce"><h3>📚 {e(c["titre"])}</h3><p>{e(c["faculte"])} | {e(c["departement"])} | {e(c["parcours"])}</p><p>{e(c["semestre"])} | {e(c["matiere"])} | {e(c["type_doc"])} | ⬇️ {c["telechargements"]}</p><a href="/cours/telecharger/{c["id"]}">⬇️ Télécharger</a></div>'
     return html
 @app.route("/cours/telecharger/<int:id>")
 def telecharger_cours(id):
