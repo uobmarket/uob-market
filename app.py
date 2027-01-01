@@ -123,7 +123,7 @@ def menu():
     logo='<svg width="42" height="42" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#1a7a4a"/><path d="M25 22 V58 Q25 78 50 78 Q75 78 75 58 V22 H62 V58 Q62 66 50 66 Q38 66 38 58 V22 Z" fill="#fff"/><circle cx="50" cy="34" r="7" fill="#f7c948"/></svg>'
     return f'''<div class="barre"><div style="display:flex;align-items:center;gap:9px">{logo}<div class="logo"><span>Mon</span><small>UOB</small></div></div><button class="burger" onclick="ouvreMenu()">☰</button></div><button class="installer" id="btn-installer" style="display:none" onclick="installerApp()">📲 Installer Mon UOB</button><div class="fond" id="fond" onclick="fermeMenu()"></div><div class="tiroir" id="tiroir"><button class="burger" onclick="fermeMenu()">✕</button>{liens}</div><div class="bas"><a href="/">🏠<br>Accueil</a><a href="/fil">💬<br>Fil</a><a class="plus" href="/publier">+</a><a href="/cours">📚<br>Cours</a><a href="/notifications">📩<br>Alertes</a></div><script>function ouvreMenu(){{document.getElementById('tiroir').classList.add('ouvert');document.getElementById('fond').classList.add('ouvert')}}function fermeMenu(){{document.getElementById('tiroir').classList.remove('ouvert');document.getElementById('fond').classList.remove('ouvert')}}let inviteInstall=null;window.addEventListener('beforeinstallprompt',function(ev){{ev.preventDefault();inviteInstall=ev;document.getElementById('btn-installer').style.display='block'}});function installerApp(){{if(inviteInstall){{inviteInstall.prompt()}}}}</script>'''
 # FIN PARTIE 3
-    def notifier(user_id,message):
+def notifier(user_id,message):
     if not user_id: return
     conn=base(); conn.execute("INSERT INTO notifications (user_id,message,date_envoi) VALUES (?,?,?)", (user_id,message,maintenant())); conn.commit(); conn.close()
 def expirer_annonces():
@@ -150,9 +150,9 @@ def afficher(a,admin=False,mienne=False):
 def services():
     u=utilisateur_connecte()
     if request.method=="POST":
-        if not u: return redirect("/connexion")
+     if not u: return redirect("/connexion")
         conn=base(); conn.execute("INSERT INTO services (titre,type_service,description,prix,quartier,whatsapp,date_depot,user_id,nom) VALUES (?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("type_service","Autre"),request.form.get("description",""),request.form.get("prix",""),request.form.get("quartier",""),request.form["whatsapp"],maintenant(),u["id"],u["nom"])); conn.commit(); conn.close()
-        return style+menu()+"<h1>✅ Service reçu !</h1><p>Il apparaîtra après validation.</p><a href='/services'>Retour aux services</a>"
+     return style+menu()+"<h1>✅ Service reçu !</h1><p>Il apparaîtra après validation.</p><a href='/services'>Retour aux services</a>"
     typ=request.args.get("type_service",""); q=request.args.get("q",""); conn=base()
     req="SELECT * FROM services WHERE statut='validee'"; par=[]
     if typ: req+=" AND type_service=?"; par.append(typ)
@@ -169,11 +169,11 @@ def services():
 def fil():
     u=utilisateur_connecte()
     if request.method=="POST":
-        if not u: return redirect("/connexion")
+    if not u: return redirect("/connexion")
         texte=request.form.get("texte","").strip()
-        if not texte: return redirect("/fil")
+    if not texte: return redirect("/fil")
         conn=base(); conn.execute("INSERT INTO posts (texte,categorie,date_depot,user_id,nom) VALUES (?,?,?,?,?)", (texte[:500],request.form.get("categorie",CATEGORIES_FIL[0]),maintenant(),u["id"],u["nom"])); conn.commit(); conn.close()
-        return style+menu()+"<h1>✅ Post reçu !</h1><p>Il apparaîtra après validation.</p><a href='/fil'>Retour au Fil</a>"
+    return style+menu()+"<h1>✅ Post reçu !</h1><p>Il apparaîtra après validation.</p><a href='/fil'>Retour au Fil</a>"
     cat=request.args.get("categorie",""); conn=base()
     liste=conn.execute("SELECT * FROM posts WHERE statut='validee' AND categorie=? ORDER BY id DESC", (cat,)).fetchall() if cat else conn.execute("SELECT * FROM posts WHERE statut='validee' ORDER BY id DESC").fetchall()
     html=style+menu()+"<h1>💬 Fil du campus</h1><p class='slogan'>Questions, infos, entraide et vie du campus.</p>"
