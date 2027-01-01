@@ -150,9 +150,9 @@ def afficher(a,admin=False,mienne=False):
 def services():
     u=utilisateur_connecte()
     if request.method=="POST":
-     if not u: return redirect("/connexion")
+        if not u: return redirect("/connexion")
         conn=base(); conn.execute("INSERT INTO services (titre,type_service,description,prix,quartier,whatsapp,date_depot,user_id,nom) VALUES (?,?,?,?,?,?,?,?,?)", (request.form["titre"],request.form.get("type_service","Autre"),request.form.get("description",""),request.form.get("prix",""),request.form.get("quartier",""),request.form["whatsapp"],maintenant(),u["id"],u["nom"])); conn.commit(); conn.close()
-     return style+menu()+"<h1>✅ Service reçu !</h1><p>Il apparaîtra après validation.</p><a href='/services'>Retour aux services</a>"
+        return style+menu()+"<h1>✅ Service reçu !</h1><p>Il apparaîtra après validation.</p><a href='/services'>Retour aux services</a>"
     typ=request.args.get("type_service",""); q=request.args.get("q",""); conn=base()
     req="SELECT * FROM services WHERE statut='validee'"; par=[]
     if typ: req+=" AND type_service=?"; par.append(typ)
@@ -169,11 +169,11 @@ def services():
 def fil():
     u=utilisateur_connecte()
     if request.method=="POST":
-    if not u: return redirect("/connexion")
+        if not u: return redirect("/connexion")
         texte=request.form.get("texte","").strip()
-    if not texte: return redirect("/fil")
+        if not texte: return redirect("/fil")
         conn=base(); conn.execute("INSERT INTO posts (texte,categorie,date_depot,user_id,nom) VALUES (?,?,?,?,?)", (texte[:500],request.form.get("categorie",CATEGORIES_FIL[0]),maintenant(),u["id"],u["nom"])); conn.commit(); conn.close()
-    return style+menu()+"<h1>✅ Post reçu !</h1><p>Il apparaîtra après validation.</p><a href='/fil'>Retour au Fil</a>"
+        return style+menu()+"<h1>✅ Post reçu !</h1><p>Il apparaîtra après validation.</p><a href='/fil'>Retour au Fil</a>"
     cat=request.args.get("categorie",""); conn=base()
     liste=conn.execute("SELECT * FROM posts WHERE statut='validee' AND categorie=? ORDER BY id DESC", (cat,)).fetchall() if cat else conn.execute("SELECT * FROM posts WHERE statut='validee' ORDER BY id DESC").fetchall()
     html=style+menu()+"<h1>💬 Fil du campus</h1><p class='slogan'>Questions, infos, entraide et vie du campus.</p>"
@@ -479,7 +479,7 @@ def favoris():
 def signaler(id):
     conn=base(); conn.execute("UPDATE annonces SET signalements=signalements+1 WHERE id=?", (id,)); conn.commit(); conn.close(); return style+menu()+"<h1>🚨 Signalée</h1>"
 # FIN PARTIE 7
-    def formulaire_annonce(a=None,whatsapp=""):
+def formulaire_annonce(a=None,whatsapp=""):
     v=lambda c: e(a[c]) if a else ""
     return f'<form method="post" enctype="multipart/form-data"><p><input name="titre" value="{v("titre")}" required></p><p><select name="categorie">'+"".join([f"<option>{c}</option>" for c in CATEGORIES])+'</select><select name="type_offre"><option>Vente</option><option>Location</option><option>Troc</option></select></p><p><input name="description" value="{v("description")}"></p><p><input name="prix" value="{v("prix")}" required></p><p><input name="quartier" value="{v("quartier")}"></p><p><input name="whatsapp" value="{v("whatsapp") or e(whatsapp)}" required></p><p><input type="file" name="photos" accept="image/*" multiple></p><p><button>Enregistrer</button></p></form>'
 def sauver_photos(aid):
