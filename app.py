@@ -120,7 +120,7 @@ def utilisateur_connecte():
     if not session.get("user_id"): return None
     conn=base(); u=conn.execute("SELECT * FROM utilisateurs WHERE id=?", (session["user_id"],)).fetchone(); conn.close(); return u
 def menu():
-    u=utilisateur_connecte(); liens='<a href="/">🏠 Accueil</a><a href="/fil">💬 Fil du campus</a><a href="/services">🛎️ Services campus</a><a href="/infos">📢 Infos officielles</a><a href="/departements">🎓 Départements</a><a href="/campus">🗺️ Campus</a><a href="/urgence">🚨 Urgence</a><a href="/logement">🏠 Logement</a><a href="/jobs">💼 Petits boulots</a><a href="/publier">➕ Publier une annonce</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a><a href="/resto-cnou">🍽️ Resto CNOU</a><a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a><a href="/favoris">❤️ Favoris</a>'
+    u=utilisateur_connecte(); liens='<a href="/">🏠 Accueil</a><a href="/fil">💬 Fil du campus</a><a href="/services">🛎️ Services campus</a><a href="/infos">📢 Infos officielles</a><a href="/departements">🎓 Départements</a><a href="/campus">🗺️ Campus</a><a href="/urgence">🚨 Urgence</a><a href="/orientation">🎯 Orientation après le Bac</a><a href="/logement">🏠 Logement</a><a href="/jobs">💼 Petits boulots</a><a href="/publier">➕ Publier une annonce</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a><a href="/resto-cnou">🍽️ Resto CNOU</a><a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a><a href="/favoris">❤️ Favoris</a>'
     if u: liens+=f'<a href="/mes-annonces">📦 Mes annonces</a><a href="/notifications">📩 Notifications</a><a href="/alertes">🔔 Alertes</a><a href="/deconnexion">🚪 Déconnexion ({e(u["nom"])})</a>'
     else: liens+='<a href="/connexion">🔑 Connexion</a><a href="/inscription">📝 Inscription</a>'
     logo='<img src="/icone.svg" width="42" height="42" style="border-radius:10px">'
@@ -366,6 +366,50 @@ def departement(nom):
             html+="</div>"
         return html
     for m in matieres: html+=f'<div class="annonce"><h3>📖 {e(m)}</h3>'+"".join([f'<a href="/cours?departement={e(nom)}&matiere={e(m)}&type_doc={e(t)}">{e(t)}</a>' for t in TYPES_DOC])+"</div>"
+    return html
+    # ORIENTATION : series litteraires A1, A2 / economique B / scientifiques C, D
+ORIENTATION = {
+"Anthropologie": (["A1","A2","B"],"societe","ONG, culture, administration","Beaucoup d'enquêtes de terrain."),
+"Géographie": (["A1","A2","B","D"],"societe","Aménagement, environnement, cartographie, ONG","Tu vas travailler avec les cartes et le SIG."),
+"Histoire": (["A1","A2","B"],"societe","Enseignement, archives, patrimoine","Beaucoup de lecture et de rédaction."),
+"Littératures africaines": (["A1","A2"],"lettres","Enseignement, édition, culture","Il faut aimer lire les auteurs africains."),
+"Lettres modernes": (["A1","A2","B"],"lettres","Enseignement, journalisme, communication","Il faut aimer lire beaucoup, dès la L1."),
+"Philosophie": (["A1","A2","B"],"lettres","Enseignement, administration","On réfléchit et on rédige beaucoup."),
+"Psychologie": (["A1","A2","B","D"],"societe","Écoles, hôpitaux, entreprises","Attention, statistiques dès la L1."),
+"Sciences du langage": (["A1","A2"],"lettres","Enseignement, langues gabonaises, traduction","On étudie comment fonctionnent les langues."),
+"Sciences de l'Information et de la Communication": (["A1","A2","B"],"lettres","Journalisme, médias, communication digitale","Pour ceux qui aiment les médias."),
+"Sociologie": (["A1","A2","B"],"societe","ONG, enquêtes, administration","Enquêtes sur le terrain souvent."),
+"Études anglophones": (["A2","A1","B"],"lettres","Enseignement, traduction, tourisme","Travaille ton anglais oral chaque jour."),
+"Études germaniques": (["A2","A1"],"lettres","Enseignement, traduction","Il faut déjà avoir fait allemand au lycée."),
+"Études hispaniques": (["A2","A1"],"lettres","Enseignement, traduction, tourisme","Il faut déjà avoir fait espagnol au lycée."),
+"Droit": (["A1","A2","B"],"droit","Avocat, magistrat, administration","Beaucoup de textes à apprendre."),
+"Sciences économiques": (["B","C","D"],"economie","Banques, entreprises, administration","Les maths comptent beaucoup."),
+"Gestion": (["B","C","D"],"economie","Entreprises, commerce, entrepreneuriat","Comptabilité dès la L1."),
+"Science politique": (["A1","A2","B"],"droit","Administration, politique, relations internationales","Pour ceux qui aiment débattre."),
+"Mathématiques": (["C","D"],"sciences","Enseignement, banques, informatique","Exercices tous les jours."),
+"Physique": (["C","D"],"sciences","Enseignement, énergie, industrie","Beaucoup de calculs."),
+"Chimie": (["C","D"],"sciences","Laboratoires, industrie, enseignement","Travaux pratiques en labo."),
+"Biologie": (["C","D"],"sciences","Santé, environnement, laboratoires","Travaux pratiques chaque semaine."),
+"Informatique": (["C","D","B"],"sciences","Développement web, réseaux, entreprises","On programme dès la L1."),
+"Géologie": (["C","D"],"sciences","Mines, pétrole, environnement","Sorties sur le terrain.")}
+@app.route("/orientation")
+def orientation():
+    serie=request.args.get("serie","")
+    domaine=request.args.get("domaine","")
+    q=request.args.get("q","").strip().lower()
+    html=menu()+"<div class='card'><h2>🎯 Orientation après le Bac</h2>"
+    html+="<form method='get'><select name='serie'><option value=''>Toutes les séries</option>"
+    for s in ["A1","A2","B","C","D"]:
+        html+=f"<option {'selected' if serie==s else ''}>{s}</option>"
+    html+="</select> <select name='domaine'><option value=''>Tous les domaines</option>"
+    for d in ["lettres","societe","droit","economie","sciences"]:
+        html+=f"<option {'selected' if domaine==d else ''}>{d}</option>"
+    html+=f"</select> <input name='q' value='{esc(q)}' placeholder='Rechercher un département'> <button>Chercher</button></form></div>"
+    for nom,(series,dom,debouch,conseil) in ORIENTATION.items():
+        if serie and serie not in series: continue
+        if domaine and domaine!=dom: continue
+        if q and q not in nom.lower(): continue
+        html+=f"<div class='card'><h3>{esc(nom)}</h3><p><b>Séries :</b> {', '.join(series)}</p><p><b>Domaine :</b> {dom}</p><p><b>Débouchés :</b> {esc(debouch)}</p><p>💡 {esc(conseil)}</p></div>"
     return html
 @app.route("/logement", methods=["GET","POST"])
 def logement():
