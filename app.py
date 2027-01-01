@@ -719,7 +719,7 @@ form{background:rgba(255,255,255,.88);border-radius:14px;padding:6px;max-width:6
 setTimeout(function(){
   if(typeof carte!=="undefined"){carte.invalidateSize()}
   document.querySelectorAll('a[href*="destination="]').forEach(function(lien){
-    var m=lien.href.match(/destination=([\\-0-9.]+),([\\-0-9.]+)/);if(!m)return;
+    var m=lien.href.match(/destination=([\-0-9.]+),([\-0-9.]+)/);if(!m)return;
     var zone=lien.closest('.annonce');if(!zone)return;
     var btn=document.createElement('button');btn.textContent='🗺️ Voir sur la carte';
     btn.onclick=function(){
@@ -732,8 +732,6 @@ setTimeout(function(){
 </script>'''
         html=html.replace("</body>",style_carte+"</body>") if "</body>" in html else html+style_carte
         reponse.set_data(html)
-      return reponse
+    return reponse
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
-   
-# FIN DU FICHIER
