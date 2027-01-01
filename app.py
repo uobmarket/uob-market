@@ -702,6 +702,38 @@ function guider(lat,lng,btn,nom){
             html=html.replace("</body>",script+"</body>") if "</body>" in html else html+script
             reponse.set_data(html)
     return reponse
+@app.after_request
+def carte_plein_ecran(reponse):
+    if request.path=="/campus" and reponse.mimetype=="text/html":
+        html=reponse.get_data(as_text=True)
+        style_carte='''<style>
+#carte{position:fixed;inset:0;height:100dvh;max-width:none;margin:0;border-radius:0;z-index:0}
+body{padding-top:10px}
+.barre,.installer,h1,.slogan,form,.chips,.annonce,h2{position:relative;z-index:2}
+h1,.slogan{background:rgba(255,255,255,.88);border-radius:14px;padding:8px;max-width:620px;margin-left:auto;margin-right:auto}
+.annonce{background:rgba(255,255,255,.96)}
+form{background:rgba(255,255,255,.88);border-radius:14px;padding:6px;max-width:620px;margin-left:auto;margin-right:auto}
+.chips{background:rgba(255,255,255,.88);border-radius:14px;padding:6px}
+</style>
+<script>
+setTimeout(function(){
+  if(typeof carte!=="undefined"){carte.invalidateSize()}
+  document.querySelectorAll('a[href*="destination="]').forEach(function(lien){
+    var m=lien.href.match(/destination=([\\-0-9.]+),([\\-0-9.]+)/);if(!m)return;
+    var zone=lien.closest('.annonce');if(!zone)return;
+    var btn=document.createElement('button');btn.textContent='🗺️ Voir sur la carte';
+    btn.onclick=function(){
+      window.scrollTo({top:0,behavior:'smooth'});
+      if(typeof carte!=="undefined"){carte.flyTo([parseFloat(m[1]),parseFloat(m[2])],18,{duration:1.5})}
+    };
+    lien.before(btn);
+  });
+},600);
+</script>'''
+        html=html.replace("</body>",style_carte+"</body>") if "</body>" in html else html+style_carte
+        reponse.set_data(html)
+      return reponse
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+   
 # FIN DU FICHIER
