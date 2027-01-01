@@ -64,7 +64,8 @@ class Base:
     def commit(self): self.conn.commit()
     def close(self): self.conn.close()
 def base(): return Base()
-def maintenant(): return datetime.now().strftime("%d/%m/%Y à %H:%M")def init_base():
+def maintenant(): return datetime.now().strftime("%d/%m/%Y à %H:%M")
+    def init_base():
     conn = base()
     for sql in [
     "CREATE TABLE IF NOT EXISTS utilisateurs (id SERIAL PRIMARY KEY, nom TEXT, numero_etudiant TEXT UNIQUE, whatsapp TEXT, mot_de_passe TEXT, date_inscription TEXT)",
