@@ -394,22 +394,19 @@ ORIENTATION = {
 "Géologie": (["C","D"],"sciences","Mines, pétrole, environnement","Sorties sur le terrain.")}
 @app.route("/orientation")
 def orientation():
-    serie=request.args.get("serie","")
-    domaine=request.args.get("domaine","")
-    q=request.args.get("q","").strip().lower()
-    html=menu()+"<div class='card'><h2>🎯 Orientation après le Bac</h2>"
-    html+="<form method='get'><select name='serie'><option value=''>Toutes les séries</option>"
-    for s in ["A1","A2","B","C","D"]:
-        html+=f"<option {'selected' if serie==s else ''}>{s}</option>"
-    html+="</select> <select name='domaine'><option value=''>Tous les domaines</option>"
-    for d in ["lettres","societe","droit","economie","sciences"]:
-        html+=f"<option {'selected' if domaine==d else ''}>{d}</option>"
-    html+=f"</select> <input name='q' value='{esc(q)}' placeholder='Rechercher un département'> <button>Chercher</button></form></div>"
+    serie=request.args.get("serie",""); domaine=request.args.get("domaine",""); q=request.args.get("q","").strip().lower()
+    html=style+menu()+"<h1>🎯 Orientation après le Bac</h1><p class='slogan'>Trouve le département fait pour ta série.</p>"
+    html+='<div class="chips"><a class="chip'+(" actif" if not serie else "")+'" href="/orientation">Toutes séries</a>'+"".join([f'<a class="chip{" actif" if serie==s else ""}" href="/orientation?serie={s}">Série {s}</a>' for s in ["A1","A2","B","C","D"]])+'</div>'
+    html+='<div class="chips"><a class="chip'+(" actif" if not domaine else "")+'" href="/orientation">Tous domaines</a>'+"".join([f'<a class="chip{" actif" if domaine==d else ""}" href="/orientation?domaine={d}">{d}</a>' for d in ["lettres","societe","droit","economie","sciences"]])+'</div>'
+    html+=f'<form class="recherche"><input name="q" value="{e(q)}" placeholder="Rechercher un département"><button>🔎</button></form>'
+    trouves=0
     for nom,(series,dom,debouch,conseil) in ORIENTATION.items():
         if serie and serie not in series: continue
         if domaine and domaine!=dom: continue
         if q and q not in nom.lower(): continue
-        html+=f"<div class='card'><h3>{esc(nom)}</h3><p><b>Séries :</b> {', '.join(series)}</p><p><b>Domaine :</b> {dom}</p><p><b>Débouchés :</b> {esc(debouch)}</p><p>💡 {esc(conseil)}</p></div>"
+        trouves+=1
+        html+=f'<div class="annonce"><h3>🎓 {e(nom)}</h3><p><b>Séries :</b> {", ".join(series)} | <b>Domaine :</b> {e(dom)}</p><p><b>Débouchés :</b> {e(debouch)}</p><p>💡 {e(conseil)}</p><a href="/departement/{e(nom)}">Voir le département</a></div>'
+    if not trouves: html+="<p>Aucun département trouvé.</p>"
     return html
 @app.route("/logement", methods=["GET","POST"])
 def logement():
