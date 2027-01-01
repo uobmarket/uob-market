@@ -659,16 +659,16 @@ def admin_action(table,action,id):
     if x and x.get("user_id") and action in ("valider","rejeter"):
         notifier(x["user_id"], ("✅ Validé : " if action=="valider" else "❌ Rejeté : ")+str(x.get("titre") or x.get("objet") or x.get("nom") or x.get("texte") or ""))
     return redirect("/admin")
-@app.route("/admin/deconnexion")
-def admin_deconnexion(): session.pop("admin",None); return redirect("/")
- @app.route("/mon-code")
+
+@app.route("/mon-code")
 def mon_code():
     if not session.get("user_id"): return redirect("/connexion")
     conn=base()
     conn.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS code_recuperation TEXT"); conn.commit()
     code_recup="UOB-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))+"-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))
     conn.execute("UPDATE utilisateurs SET code_recuperation=? WHERE id=?", (generate_password_hash(code_recup),session["user_id"])); conn.commit(); conn.close()
-    return style+menu()+f'<h1>🔐 Ton code de récupération</h1><div class="annonce" style="text-align:center"><h2>{code_recup}</h2><p>📸 Capture d\'écran. Attention : chaque visite sur cette page crée un nouveau code et annule l\'ancien.</p></div>'   
+    return style+menu()+f'<h1>🔐 Ton code de récupération</h1><div class="annonce" style="text-align:center"><h2>{code_recup}</h2><p>📸 Capture d\'écran. Attention : chaque visite sur cette page crée un nouveau code et annule l\'ancien.</p></div>'
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
 # FIN DU FICHIER
