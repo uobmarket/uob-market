@@ -121,7 +121,7 @@ def utilisateur_connecte():
     conn=base(); u=conn.execute("SELECT * FROM utilisateurs WHERE id=?", (session["user_id"],)).fetchone(); conn.close(); return u
 def menu():
     u=utilisateur_connecte(); liens='<a href="/">🏠 Accueil</a><a href="/fil">💬 Fil du campus</a><a href="/services">🛎️ Services campus</a><a href="/infos">📢 Infos officielles</a><a href="/departements">🎓 Départements</a><a href="/campus">🗺️ Campus</a><a href="/urgence">🚨 Urgence</a><a href="/orientation">🎯 Orientation après le Bac</a><a href="/logement">🏠 Logement</a><a href="/jobs">💼 Petits boulots</a><a href="/publier">➕ Publier une annonce</a><a href="/cours">📚 Cours</a><a href="/impression">🖨️ Impression</a><a href="/je-cherche">🔎 Je cherche</a><a href="/resto-cnou">🍽️ Resto CNOU</a><a href="/perdus">🎒 Perdus/Trouvés</a><a href="/covoiturage">🚗 Covoiturage</a><a href="/favoris">❤️ Favoris</a>'
-    if u: liens+=f'<a href="/mes-annonces">📦 Mes annonces</a><a href="/notifications">📩 Notifications</a><a href="/alertes">🔔 Alertes</a><a href="/deconnexion">🚪 Déconnexion ({e(u["nom"])})</a>'
+    if u: liens+=f'<a href="/mes-annonces">📦 Mes annonces</a><a href="/notifications">📩 Notifications</a><a href="/alertes">🔔 Alertes</a><a href="/deconnexion">🚪Déconnexion ({e(u["nom"])})</a><a href="/mon-code">🔐 Mon code</a>'
     else: liens+='<a href="/connexion">🔑 Connexion</a><a href="/inscription">📝 Inscription</a>'
     logo='<img src="/icone.svg" width="42" height="42" style="border-radius:10px">'
     return f'''<div class="barre"><div style="display:flex;align-items:center;gap:9px">{logo}<div class="logo"><span>Mon</span><small>UOB</small></div></div><button class="burger" onclick="ouvreMenu()">☰</button></div><button class="installer" id="btn-installer" style="display:none" onclick="installerApp()">📲 Installer Mon UOB</button><div class="fond" id="fond" onclick="fermeMenu()"></div><div class="tiroir" id="tiroir"><button class="burger" onclick="fermeMenu()">✕</button>{liens}</div><div class="bas"><a href="/">🏠<br>Accueil</a><a href="/fil">💬<br>Fil</a><a class="plus" href="/publier">+</a><a href="/cours">📚<br>Cours</a><a href="/notifications">📩<br>Alertes</a></div><script>function ouvreMenu(){{document.getElementById('tiroir').classList.add('ouvert');document.getElementById('fond').classList.add('ouvert')}}function fermeMenu(){{document.getElementById('tiroir').classList.remove('ouvert');document.getElementById('fond').classList.remove('ouvert')}}let inviteInstall=null;window.addEventListener('beforeinstallprompt',function(ev){{ev.preventDefault();inviteInstall=ev;document.getElementById('btn-installer').style.display='block'}});function installerApp(){{if(inviteInstall){{inviteInstall.prompt()}}}}</script>'''
@@ -257,8 +257,11 @@ def supprimer_urgence(id):
 def inscription():
     if request.method=="POST":
         conn=base()
+        conn.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS code_recuperation TEXT"); conn.commit()
         if conn.execute("SELECT id FROM utilisateurs WHERE numero_etudiant=?", (request.form["numero_etudiant"],)).fetchone(): conn.close(); return style+menu()+"<h1>⚠️ Déjà inscrit</h1>"
-        conn.execute("INSERT INTO utilisateurs (nom,numero_etudiant,whatsapp,mot_de_passe,date_inscription) VALUES (?,?,?,?,?)", (request.form["nom"],request.form["numero_etudiant"],request.form["whatsapp"],generate_password_hash(request.form["mot_de_passe"]),maintenant())); conn.commit(); conn.close(); return redirect("/connexion")
+        code_recup="UOB-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))+"-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))
+        conn.execute("INSERT INTO utilisateurs (nom,numero_etudiant,whatsapp,mot_de_passe,date_inscription,code_recuperation) VALUES (?,?,?,?,?,?)", (request.form["nom"],request.form["numero_etudiant"],request.form["whatsapp"],generate_password_hash(request.form["mot_de_passe"]),maintenant(),generate_password_hash(code_recup))); conn.commit(); conn.close()
+        return style+menu()+f'<h1>✅ Compte créé !</h1><div class="annonce" style="text-align:center"><p>Ton code de récupération :</p><h2>{code_recup}</h2><p>📸 Fais une capture d\'écran maintenant. Si tu perds ton mot de passe, c\'est ce code qui te sauvera. Il ne sera plus jamais affiché.</p></div><a href="/connexion">Se connecter</a>'
     return style+menu()+"<h1>📝 Inscription</h1>"+'<form method="post"><p><input name="nom" placeholder="Ton nom" required></p><p><input name="numero_etudiant" placeholder="Numéro étudiant" required></p><p><input name="whatsapp" placeholder="WhatsApp" required></p><p><input type="password" name="mot_de_passe" placeholder="Mot de passe" required></p><p><label><input type="checkbox" required> J\'accepte les règles</label></p><p><button>S\'inscrire</button></p></form>'
 @app.route("/connexion", methods=["GET","POST"])
 def connexion():
@@ -269,19 +272,18 @@ def connexion():
     return style+menu()+"<h1>🔑 Connexion</h1>"+'<form method="post"><p><input name="numero_etudiant" required></p><p><input type="password" name="mot_de_passe" required></p><p><button>Se connecter</button></p></form><a href="/inscription">S\'inscrire</a> <a href="/mot-de-passe-oublie">Mot de passe oublié ?</a>'
 @app.route("/mot-de-passe-oublie", methods=["GET","POST"])
 def mot_de_passe_oublie():
+   @app.route("/mot-de-passe-oublie", methods=["GET","POST"])
+def mot_de_passe_oublie():
     if request.method=="POST":
-        conn=base(); u=conn.execute("SELECT id FROM utilisateurs WHERE numero_etudiant=?", (request.form["numero_etudiant"],)).fetchone()
-        if u:
-            code=str(random.randint(100000,999999)); conn.execute("DELETE FROM resets WHERE numero_etudiant=?", (request.form["numero_etudiant"],)); conn.execute("INSERT INTO resets (numero_etudiant,code,date_demande) VALUES (?,?,?)", (request.form["numero_etudiant"],code,maintenant())); conn.commit()
-        conn.close(); return style+menu()+'<h1>📩 Demande envoyée</h1><a href="https://wa.me/24162864028">💬 WhatsApp admin</a><br><a href="/reinitialiser">J\'ai mon code</a>'
-    return style+menu()+'<h1>🔑 Mot de passe oublié</h1><form method="post"><p><input name="numero_etudiant" required></p><p><button>Demander un code</button></p></form>'
-@app.route("/reinitialiser", methods=["GET","POST"])
-def reinitialiser():
-    if request.method=="POST":
-        conn=base(); r=conn.execute("SELECT id FROM resets WHERE numero_etudiant=? AND code=?", (request.form["numero_etudiant"],request.form["code"])).fetchone()
-        if not r: conn.close(); return style+menu()+"<h1>❌ Code incorrect</h1>"
-        conn.execute("UPDATE utilisateurs SET mot_de_passe=? WHERE numero_etudiant=?", (generate_password_hash(request.form["nouveau_mot_de_passe"]),request.form["numero_etudiant"])); conn.execute("DELETE FROM resets WHERE numero_etudiant=?", (request.form["numero_etudiant"],)); conn.commit(); conn.close(); return redirect("/connexion")
-    return style+menu()+'<h1>🔑 Nouveau mot de passe</h1><form method="post"><p><input name="numero_etudiant" required></p><p><input name="code" required></p><p><input type="password" name="nouveau_mot_de_passe" required></p><p><button>Changer</button></p></form>'
+        conn=base()
+        conn.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS code_recuperation TEXT"); conn.commit()
+        u=conn.execute("SELECT * FROM utilisateurs WHERE numero_etudiant=?", (request.form["numero_etudiant"],)).fetchone()
+        if not u or not u["code_recuperation"] or not check_password_hash(u["code_recuperation"], request.form["code_recuperation"].strip().upper()): conn.close(); return style+menu()+"<h1>❌ Numéro ou code incorrect</h1>"
+        nouveau_code="UOB-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))+"-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))
+        conn.execute("UPDATE utilisateurs SET mot_de_passe=?, code_recuperation=? WHERE numero_etudiant=?", (generate_password_hash(request.form["nouveau_mot_de_passe"]),generate_password_hash(nouveau_code),request.form["numero_etudiant"])); conn.commit(); conn.close()
+        return style+menu()+f'<h1>✅ Mot de passe changé !</h1><div class="annonce" style="text-align:center"><p>Ton nouveau code de récupération :</p><h2>{nouveau_code}</h2><p>📸 Capture d\'écran, l\'ancien code ne marche plus.</p></div><a href="/connexion">Se connecter</a>'
+    return style+menu()+'<h1>🔑 Mot de passe oublié</h1><form method="post"><p><input name="numero_etudiant" placeholder="Numéro étudiant" required></p><p><input name="code_recuperation" placeholder="Code de récupération (UOB-XXXX-XXXX)" required></p><p><input type="password" name="nouveau_mot_de_passe" placeholder="Nouveau mot de passe" required></p><p><button>Changer mon mot de passe</button></p></form><p>Pas de code ? <a href="https://wa.me/24162864028">💬 WhatsApp admin</a></p>'
+
 @app.route("/deconnexion")
 def deconnexion_user(): session.pop("user_id",None); return redirect("/")
 @app.route("/notifications")
@@ -660,6 +662,14 @@ def admin_action(table,action,id):
     return redirect("/admin")
 @app.route("/admin/deconnexion")
 def admin_deconnexion(): session.pop("admin",None); return redirect("/")
+ @app.route("/mon-code")
+def mon_code():
+    if not session.get("user_id"): return redirect("/connexion")
+    conn=base()
+    conn.execute("ALTER TABLE utilisateurs ADD COLUMN IF NOT EXISTS code_recuperation TEXT"); conn.commit()
+    code_recup="UOB-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))+"-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))
+    conn.execute("UPDATE utilisateurs SET code_recuperation=? WHERE id=?", (generate_password_hash(code_recup),session["user_id"])); conn.commit(); conn.close()
+    return style+menu()+f'<h1>🔐 Ton code de récupération</h1><div class="annonce" style="text-align:center"><h2>{code_recup}</h2><p>📸 Capture d\'écran. Attention : chaque visite sur cette page crée un nouveau code et annule l\'ancien.</p></div>'   
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
 # FIN DU FICHIER
