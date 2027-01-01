@@ -668,7 +668,40 @@ def mon_code():
     code_recup="UOB-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))+"-"+"".join(random.choices("ABCDEFGHJKMNPQRSTUVWXYZ23456789",k=4))
     conn.execute("UPDATE utilisateurs SET code_recuperation=? WHERE id=?", (generate_password_hash(code_recup),session["user_id"])); conn.commit(); conn.close()
     return style+menu()+f'<h1>🔐 Ton code de récupération</h1><div class="annonce" style="text-align:center"><h2>{code_recup}</h2><p>📸 Capture d\'écran. Attention : chaque visite sur cette page crée un nouveau code et annule l\'ancien.</p></div>'
-
+@app.after_request
+def ajouter_guidage_vocal(reponse):
+    if reponse.mimetype=="text/html":
+        html=reponse.get_data(as_text=True)
+        if "destination=" in html and "guider(" not in html:
+            script='''<script>
+document.querySelectorAll('a[href*="destination="]').forEach(function(lien){
+  var m=lien.href.match(/destination=([\\-0-9.]+),([\\-0-9.]+)/);if(!m)return;
+  var carte=lien.closest('.annonce');var titre=carte?carte.querySelector('h3'):null;
+  var btn=document.createElement('button');btn.textContent='🔊 Me guider';
+  btn.onclick=function(){guider(parseFloat(m[1]),parseFloat(m[2]),btn,titre?titre.textContent.replace('📍','').trim():'le lieu')};
+  lien.after(btn);
+  var zone=document.createElement('p');zone.className='distance';btn.after(zone);
+});
+var suivi=null,derniereAnnonce=999999;
+function parler(t){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=0.95;speechSynthesis.speak(u)}
+function guider(lat,lng,btn,nom){
+  var zone=btn.parentElement.querySelector('.distance');
+  if(suivi!==null){navigator.geolocation.clearWatch(suivi);suivi=null;parler('Guidage arrêté');zone.textContent='';btn.textContent='🔊 Me guider';return}
+  btn.textContent='⏹ Arrêter';derniereAnnonce=999999;
+  parler('Guidage vers '+nom+'. Avancez, je vous indiquerai la distance.');
+  suivi=navigator.geolocation.watchPosition(function(pos){
+    var R=6371000,dLat=(lat-pos.coords.latitude)*Math.PI/180,dLng=(lng-pos.coords.longitude)*Math.PI/180;
+    var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(pos.coords.latitude*Math.PI/180)*Math.cos(lat*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
+    var d=Math.round(R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a)));
+    zone.textContent='📍 Distance : environ '+d+' mètres';
+    if(d<=15){parler('Vous êtes arrivé. '+nom+' est devant vous.');navigator.geolocation.clearWatch(suivi);suivi=null;btn.textContent='🔊 Me guider'}
+    else if(d<derniereAnnonce-40){derniereAnnonce=d;parler('Plus que '+d+' mètres')}
+  },function(){parler('GPS introuvable. Activez la localisation.')},{enableHighAccuracy:true});
+}
+</script>'''
+            html=html.replace("</body>",script+"</body>") if "</body>" in html else html+script
+            reponse.set_data(html)
+    return reponse
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
 # FIN DU FICHIER
