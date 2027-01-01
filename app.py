@@ -270,9 +270,8 @@ def connexion():
         if u and check_password_hash(u["mot_de_passe"], request.form["mot_de_passe"]): session["user_id"]=u["id"]; return redirect("/")
         return style+menu()+"<h1>❌ Incorrect</h1>"
     return style+menu()+"<h1>🔑 Connexion</h1>"+'<form method="post"><p><input name="numero_etudiant" required></p><p><input type="password" name="mot_de_passe" required></p><p><button>Se connecter</button></p></form><a href="/inscription">S\'inscrire</a> <a href="/mot-de-passe-oublie">Mot de passe oublié ?</a>'
+
 @app.route("/mot-de-passe-oublie", methods=["GET","POST"])
-def mot_de_passe_oublie():
-   @app.route("/mot-de-passe-oublie", methods=["GET","POST"])
 def mot_de_passe_oublie():
     if request.method=="POST":
         conn=base()
